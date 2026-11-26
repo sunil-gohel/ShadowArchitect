@@ -1,0 +1,101 @@
+import Foundation
+import Observation
+import StoreKit
+
+/// StoreKit 2 wrapper for the single non-consumable "Full Game" unlock.
+@MainActor
+@Observable
+final class StoreManager {
+    /// Must match the product ID created in App Store Connect (and Configuration.storekit).
+    static let fullGameID = "com.sunilgohel.shadowarchitect.fullgame"
+
+    private(set) var product: Product?
+    private(set) var isPurchased = false
+    private(set) var isBusy = false
+    private(set) var loadFailed = false
+    var message: String?
+
+    @ObservationIgnored private var updates: Task<Void, Never>?
+
+    init() {
+        updates = Task { [weak self] in
+            for await result in Transaction.updates {
+                await self?.handle(result)
+            }
+        }
+        Task { await load() }
+    }
+
+    func load() async {
+        loadFailed = false
+        do {
+            product = try await Product.products(for: [Self.fullGameID]).first
+            loadFailed = product == nil
+            #if DEBUG
+            if product == nil { print("[Store] No product returned for \(Self.fullGameID). Check the StoreKit config in the scheme or App Store Connect.") }
+            #endif
+        } catch {
+            loadFailed = true
+            #if DEBUG
+            print("[Store] Product load failed: \(error)")
+            #endif
+        }
+        await refreshEntitlements()
+    }
+
+    func refreshEntitlements() async {
+        var owned = false
+        for await result in Transaction.currentEntitlements {
+            if case let .verified(t) = result, t.productID == Self.fullGameID, t.revocationDate == nil {
+                owned = true
+            }
+        }
+        isPurchased = owned
+    }
+
+    func purchase() async {
+        guard let product, !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
+        do {
+            switch try await product.purchase() {
+            case let .success(verification):
+                if case let .verified(t) = verification {
+                    await t.finish()
+                    isPurchased = true
+                    message = "Thank you! All levels are unlocked."
+                } else {
+                    message = "The purchase could not be verified."
+                }
+            case .pending:
+                message = "Your purchase is pending approval."
+            case .userCancelled:
+                break
+            @unknown default:
+                break
+            }
+        } catch {
+            message = "Purchase failed: \(error.localizedDescription)"
+        }
+    }
+
+    func restore() async {
+        isBusy = true
+        defer { isBusy = false }
+        do {
+            try await AppStore.sync()
+        } catch {
+            message = "Restore failed: \(error.localizedDescription)"
+            return
+        }
+        await refreshEntitlements()
+        message = isPurchased ? "Your purchase has been restored." : "No previous purchase was found for this Apple Account."
+    }
+
+    private func handle(_ result: VerificationResult<Transaction>) async {
+        if case let .verified(t) = result {
+            await t.finish()
+        }
+        await refreshEntitlements()
+    }
+}

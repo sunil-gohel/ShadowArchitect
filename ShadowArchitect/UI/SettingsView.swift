@@ -1,0 +1,63 @@
+import SwiftUI
+
+struct SettingsView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(StoreManager.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage(Feedback.soundKey) private var sound = true
+    @AppStorage(Feedback.hapticsKey) private var haptics = true
+    @State private var confirmReset = false
+
+    /// Replace with your hosted privacy policy before submitting (required by App Review).
+    static let privacyPolicyURL = URL(string: "https://example.com/shadow-architect/privacy")!
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Feedback") {
+                    Toggle("Sound Effects", isOn: $sound)
+                    Toggle("Haptics", isOn: $haptics)
+                }
+                Section("Purchases") {
+                    if store.isPurchased {
+                        Label("Full game unlocked", systemImage: "checkmark.circle.fill")
+                    } else {
+                        Button("Unlock Full Game") {
+                            dismiss()
+                            app.showStore = true
+                        }
+                    }
+                    Button("Restore Purchases") { Task { await store.restore() } }
+                        .disabled(store.isBusy)
+                }
+                Section("Progress") {
+                    Button("Reset Progress", role: .destructive) { confirmReset = true }
+                }
+                Section("About") {
+                    Link("Privacy Policy", destination: Self.privacyPolicyURL)
+                    LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")
+                    Text("Shadow Architect collects no personal data. Your progress is stored only on this device.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+            .confirmationDialog("Reset all progress?", isPresented: $confirmReset, titleVisibility: .visible) {
+                Button("Reset Progress", role: .destructive) { app.resetProgress() }
+            } message: {
+                Text("Stars and completed levels will be erased. Purchases are not affected.")
+            }
+            .alert("Store", isPresented: Binding(get: { store.message != nil }, set: { if !$0 { store.message = nil } })) {
+                Button("OK") { store.message = nil }
+            } message: {
+                Text(store.message ?? "")
+            }
+        }
+    }
+}

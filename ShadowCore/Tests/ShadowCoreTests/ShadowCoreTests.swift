@@ -1,0 +1,176 @@
+import Foundation
+import Testing
+@testable import ShadowCore
+
+@Suite struct GeometryTests {
+    @Test func twentyFourDistinctOrientations() {
+        #expect(Orientation.all.count == 24)
+        #expect(Set(Orientation.all).count == 24)
+        #expect(Orientation.all[0] == .identity)
+    }
+
+    @Test func quarterTurnsComposeToIdentity() {
+        for axis in Axis.allCases {
+            var o = Orientation.identity
+            for _ in 0..<4 { o = o.then(.quarterTurn(axis, positive: true)) }
+            #expect(o == .identity)
+            #expect(Orientation.quarterTurn(axis, positive: true).then(.quarterTurn(axis, positive: false)) == .identity)
+        }
+    }
+
+    @Test func orientationRoundTripsThroughJSON() throws {
+        let p = Placement(orientation: Orientation.all[17], position: Int3(1, 2, 3))
+        let data = try JSONEncoder().encode(p)
+        #expect(try JSONDecoder().decode(Placement.self, from: data) == p)
+    }
+
+    @Test func rotationPreservesCellsAndSwapsExtent() {
+        let l = Polycube([Int3(0, 0, 0), Int3(1, 0, 0), Int3(2, 0, 0), Int3(0, 1, 0)])
+        #expect(l.extent(.identity) == Int3(3, 2, 1))
+        #expect(l.extent(.rotZ) == Int3(2, 3, 1))
+        #expect(l.extent(.rotY) == Int3(1, 2, 3))
+        for o in Orientation.all {
+            let cells = l.worldCells(Placement(orientation: o, position: .zero))
+            #expect(Set(cells).count == 4)
+            #expect(cells.allSatisfy { $0.x >= 0 && $0.y >= 0 && $0.z >= 0 })
+        }
+    }
+}
+
+@Suite struct ProjectorTests {
+    let board = Board(size: Int3(5, 5, 4))
+
+    func filledUnits(_ m: ShadowMask) -> Double { Double(m.filledCount) / Double(m.resolution * m.resolution) }
+
+    @Test func straightLightCastsExactCellSquare() {
+        let m = ShadowProjector.project(cells: [Int3(2, 1, 3)], direction: Vec3(0, 0, -1), wall: .back, board: board)
+        #expect(filledUnits(m) == 1)
+        let b = m.filledBounds!
+        let r = Double(m.resolution)
+        #expect(m.originU + Double(b.minI) / r == 2)
+        #expect(m.originV + Double(b.minJ) / r == 1)
+    }
+
+    @Test func depthDoesNotMatterForStraightLight() {
+        let near = ShadowProjector.project(cells: [Int3(1, 1, 0)], direction: Vec3(0, 0, -1), wall: .back, board: board)
+        let far = ShadowProjector.project(cells: [Int3(1, 1, 3)], direction: Vec3(0, 0, -1), wall: .back, board: board)
+        #expect(near == far)
+    }
+
+    @Test func obliqueLightShiftsByDepth() {
+        // Light moving toward -x as it travels to the wall: a cell 2 units out lands 1 unit left.
+        let d = Vec3(-0.5, 0, -1)
+        let atWall = ShadowProjector.project(cells: [Int3(3, 1, 0)], direction: d, wall: .back, board: board)
+        let out = ShadowProjector.project(cells: [Int3(3, 1, 2)], direction: d, wall: .back, board: board)
+        #expect(atWall != out)
+        let r = Double(out.resolution)
+        let outMin = out.originU + Double(out.filledBounds!.minI) / r
+        // The far face (z = 3) projects to x = 3 - 1.5 = 1.5.
+        #expect(outMin == 1.5)
+    }
+
+    @Test func leftWallUsesZY() {
+        let m = ShadowProjector.project(cells: [Int3(4, 2, 1)], direction: Vec3(-1, 0, 0), wall: .left, board: board)
+        #expect(filledUnits(m) == 1)
+        let b = m.filledBounds!
+        let r = Double(m.resolution)
+        #expect(m.originU + Double(b.minI) / r == 1)
+        #expect(m.originV + Double(b.minJ) / r == 2)
+    }
+
+    @Test func iouBasics() {
+        let a = ShadowProjector.project(cells: [Int3(0, 0, 0)], direction: Vec3(0, 0, -1), wall: .back, board: board)
+        let b = ShadowProjector.project(cells: [Int3(0, 0, 0), Int3(1, 0, 0)], direction: Vec3(0, 0, -1), wall: .back, board: board)
+        #expect(MatchEvaluator.iou(a, a) == 1)
+        #expect(abs(MatchEvaluator.iou(a, b) - 0.5) < 1e-9)
+    }
+}
+
+@Suite struct PuzzleStateTests {
+    func simpleLevel() -> Level {
+        let shape = Polycube([Int3(0, 0, 0), Int3(1, 0, 0), Int3(0, 1, 0)])
+        return Level(id: "t", world: 1, index: 1, number: 1, name: "Test", board: Board(size: Int3(4, 4, 2)),
+                     shapes: [shape], lights: [LightSpec(wall: .back, presets: [Vec3(0, 0, -1)])],
+                     start: [Placement(position: Int3(0, 0, 0))],
+                     solution: [Placement(position: Int3(1, 0, 0))], par: 1)
+    }
+
+    @Test func moveSolvesAndUndoRestores() {
+        var s = PuzzleState(level: simpleLevel())
+        #expect(!s.isSolved)
+        let moved = s.apply(.translate(piece: 0, by: Int3(1, 0, 0)))
+        #expect(moved)
+        #expect(s.isSolved)
+        #expect(s.moveCount == 1)
+        #expect(s.stars == 3)
+        let undone = s.undo()
+        #expect(undone)
+        #expect(!s.isSolved)
+        #expect(s.moveCount == 0)
+    }
+
+    @Test func blockedMovesDoNothing() {
+        var s = PuzzleState(level: simpleLevel())
+        let left = s.apply(.translate(piece: 0, by: Int3(-1, 0, 0)))
+        let down = s.apply(.translate(piece: 0, by: Int3(0, -1, 0)))
+        #expect(!left && !down)
+        #expect(s.moveCount == 0)
+        #expect(!s.canUndo)
+    }
+
+    @Test func rotationStaysInsideBoard() {
+        var s = PuzzleState(level: simpleLevel())
+        s.apply(.translate(piece: 0, by: Int3(2, 2, 0)))
+        for axis in Axis.allCases {
+            s.apply(.rotate(piece: 0, axis: axis, positive: true))
+            #expect(s.cells(ofPiece: 0).allSatisfy(s.level.board.contains))
+        }
+    }
+
+    @Test func starsByMoves() {
+        #expect(StarRating.stars(moves: 4, par: 4) == 3)
+        #expect(StarRating.stars(moves: 7, par: 4) == 2)
+        #expect(StarRating.stars(moves: 8, par: 4) == 1)
+    }
+}
+
+@Suite struct LevelPackTests {
+    let levels = (try? LevelCatalog.loadBundled()) ?? []
+
+    @Test func packHasSixtyLevelsInFourWorlds() {
+        #expect(levels.count == 60)
+        #expect(Set(levels.map(\.id)).count == 60)
+        #expect(levels.map(\.number) == Array(1...60))
+        for w in 1...4 { #expect(levels.filter { $0.world == w }.count == 15) }
+        #expect(Set(levels.map(\.name)).count == 60, "Level names should be unique")
+    }
+
+    @Test func everyLevelIsValidUnsolvedAtStartAndSolvedBySolution() {
+        for l in levels {
+            #expect(PuzzleState.isValid(level: l, placements: l.start), "\(l.id) start invalid")
+            #expect(PuzzleState.isValid(level: l, placements: l.solution), "\(l.id) solution invalid")
+            #expect(l.par >= 1)
+            let state = PuzzleState(level: l)
+            #expect(!state.isSolved, "\(l.id) starts solved")
+            let solved = PuzzleState.masks(level: l, placements: l.solution, lightPresets: l.lights.map(\.solution))
+            #expect(solved == state.targets, "\(l.id) solution does not reproduce target")
+            #expect(state.targets.allSatisfy { $0.filledCount > 0 })
+        }
+    }
+}
+
+@Suite struct UnlockPolicyTests {
+    let levels = (try? LevelCatalog.loadBundled()) ?? []
+
+    @Test func progressionAndPaywall() throws {
+        let first = try #require(levels.first)
+        let second = levels[1]
+        let paid = levels[UnlockPolicy.freeLevelCount]
+        #expect(UnlockPolicy.state(of: first, completed: [], ordered: levels, purchased: false) == .unlocked)
+        #expect(UnlockPolicy.state(of: second, completed: [], ordered: levels, purchased: false) == .needsPrevious)
+        #expect(UnlockPolicy.state(of: second, completed: [first.id], ordered: levels, purchased: false) == .unlocked)
+        let allFree = Set(levels.prefix(UnlockPolicy.freeLevelCount).map(\.id))
+        #expect(UnlockPolicy.state(of: paid, completed: allFree, ordered: levels, purchased: false) == .needsPurchase)
+        #expect(UnlockPolicy.state(of: paid, completed: allFree, ordered: levels, purchased: true) == .unlocked)
+    }
+}
