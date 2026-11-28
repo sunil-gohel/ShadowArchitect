@@ -50,6 +50,8 @@ struct CenteredScrollView<Content: View>: View {
 }
 
 struct PrimaryButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline)
@@ -60,7 +62,7 @@ struct PrimaryButtonStyle: ButtonStyle {
             .frame(maxWidth: 320)
             .background(Theme.accent, in: .capsule)
             .opacity(configuration.isPressed ? 0.8 : 1)
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
     }
 }
 

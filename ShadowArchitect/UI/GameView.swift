@@ -10,6 +10,7 @@ struct GameView: View {
     @State private var confirmRestart = false
     @State private var findingSolution = false
     @State private var solutionMissing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(level: Level) {
         self.level = level
@@ -27,12 +28,12 @@ struct GameView: View {
                 StatusBar(game: game)
                 if hintVisible, let hint = level.hint {
                     HintBanner(text: hint) { withAnimation { hintVisible = false } }
-                        .transition(.move(edge: .top).combined(with: .opacity))
+                        .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
                 }
                 Spacer()
                 if game.isDemo || findingSolution {
                     DemoBar(game: game, finding: findingSolution)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 } else {
                     ControlPanel(game: game)
                 }
@@ -47,7 +48,7 @@ struct GameView: View {
                     WinView(level: level, moves: game.state.moveCount, stars: game.state.stars,
                             replay: replay, watchSolution: watchSolution)
                 }
-                .transition(.scale(scale: 0.9).combined(with: .opacity))
+                .transition(reduceMotion ? .opacity : .scale(scale: 0.9).combined(with: .opacity))
             }
         }
         .navigationTitle(level.isDaily ? "Daily Puzzle" : "\(level.world)-\(level.index) · \(level.name)")
@@ -77,7 +78,7 @@ struct GameView: View {
             app.recordCompletion(level, stars: game.state.stars)
             Task {
                 try? await Task.sleep(for: .milliseconds(650))
-                withAnimation(.spring(duration: 0.4)) { showWin = true }
+                withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.4)) { showWin = true }
             }
         }
     }
@@ -504,6 +505,7 @@ private struct RotateButton: View {
     @State private var inside = true
     @State private var held = false
     @State private var holdTask: Task<Void, Never>?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @ScaledMetric(relativeTo: .body) private var scaled: CGFloat = PadMetrics.base
     private var size: CGFloat { PadMetrics.clamp(scaled) }
@@ -518,7 +520,7 @@ private struct RotateButton: View {
             .background(background, in: .rect(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.accent, lineWidth: held && inside ? 2 : 0))
             .foregroundStyle(Theme.ink)
-            .scaleEffect(pressed && inside ? 0.93 : 1)
+            .scaleEffect(pressed && inside && !reduceMotion ? 0.93 : 1)
             .animation(.easeOut(duration: 0.12), value: pressed && inside)
             .contentShape(.rect)
             .gesture(

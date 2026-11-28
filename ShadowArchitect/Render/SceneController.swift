@@ -257,7 +257,7 @@ final class SceneController: NSObject {
             lastRevision = model.revision
             for (i, piece) in pieces.enumerated() {
                 let t = transform(for: state.placements[i], shape: level.shapes[i])
-                if animated, piece.transform != t {
+                if animated, piece.transform != t, !UIAccessibility.isReduceMotionEnabled {
                     piece.move(to: t, relativeTo: root, duration: 0.16, timingFunction: .easeInOut)
                 } else {
                     piece.transform = t
@@ -320,6 +320,15 @@ final class SceneController: NSObject {
     }
 
     private func shake(_ piece: Entity) {
+        // Reduce Motion: a quick dim pulse instead of a sideways shake.
+        if UIAccessibility.isReduceMotionEnabled {
+            piece.components.set(OpacityComponent(opacity: 0.35))
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(160))
+                piece.components.remove(OpacityComponent.self)
+            }
+            return
+        }
         let base = piece.transform
         var nudged = base
         nudged.translation += SIMD3(0.12, 0, 0)
