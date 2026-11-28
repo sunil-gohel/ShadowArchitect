@@ -99,6 +99,10 @@ struct GameView: View {
                 if tutorialStep == step { advanceTutorial() }
             }
         }
+        .onChange(of: game.closenessRevision) {
+            // VoiceOver users don't see the glow or may have haptics off.
+            AccessibilityNotification.Announcement(game.closeness == 2 ? "Almost there" : "Getting warmer").post()
+        }
         .onChange(of: tutorialStep) { _, step in
             if let step {
                 AccessibilityNotification.Announcement("\(step.title). \(step.message)").post()
@@ -219,7 +223,8 @@ private struct StatusBar: View {
                     .monospacedDigit()
             }
             Spacer(minLength: 0)
-            ProgressRing(value: game.matchScore, preview: game.preview?.score, solved: game.solved)
+            ProgressRing(value: game.matchScore, preview: game.preview?.score, solved: game.solved,
+                         closeness: game.closeness, pulse: game.closenessRevision)
                 .frame(width: ring, height: ring)
                 .tutorialAnchor(.match)
         }
@@ -242,6 +247,9 @@ extension StatusBar {
             } else {
                 Text("Can't turn here").foregroundStyle(Color(uiColor: Theme.target))
             }
+        } else if !game.solved && game.closeness > 0 {
+            Text("Par \(game.level.par) · \(game.closeness == 2 ? "Almost there!" : "Getting warmer")")
+                .foregroundStyle(Theme.accent)
         } else {
             Text("Par \(game.level.par)").foregroundStyle(Theme.ink.opacity(0.6))
         }
@@ -254,8 +262,23 @@ private struct ProgressRing: View {
     let value: Double
     var preview: Double?
     let solved: Bool
+    /// 0–2: glows warmer as the shadow gets closer (see GameModel.closeness).
+    var closeness = 0
+    /// Changes each time closeness rises, to pulse the ring once.
+    var pulse = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        ring
+            .shadow(color: Theme.accent.opacity(solved ? 0 : [0, 0.35, 0.7][closeness]),
+                    radius: closeness == 2 ? 8 : 5)
+            .animation(.easeOut(duration: 0.3), value: closeness)
+            .phaseAnimator([1.0, 1.18, 1.0], trigger: pulse) { content, scale in
+                content.scaleEffect(reduceMotion ? 1 : scale)
+            } animation: { _ in .spring(duration: 0.22) }
+    }
+
+    private var ring: some View {
         ZStack {
             Circle().stroke(Theme.ink.opacity(0.1), lineWidth: 5)
             if let preview {

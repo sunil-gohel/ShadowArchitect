@@ -29,6 +29,13 @@ final class GameModel {
     /// The last move that changed the puzzle (used by the tutorial).
     private(set) var lastMove: Move?
 
+    /// How close the shadow is: 0 = not yet, 1 = getting warmer (≥ 75%), 2 = almost there (≥ 90%).
+    private(set) var closeness = 0
+    /// Bumped each time `closeness` goes up, to pulse the ring.
+    private(set) var closenessRevision = 0
+    static let warmThreshold = 0.75
+    static let closeThreshold = 0.90
+
     /// True while the camera is away from the level's default view (reported by the scene).
     var cameraMoved = false
     /// Bumped to ask the scene to return the camera to its default view.
@@ -167,10 +174,14 @@ final class GameModel {
         guard !solved else { return }
         if state.apply(move) {
             lastMove = move
+            let before = closeness
             refresh()
             if state.isSolved {
                 solved = true
                 Feedback.shared.play(.solved)
+            } else if closeness > before {
+                closenessRevision += 1
+                Feedback.shared.play(.near)
             } else {
                 Feedback.shared.play(sound)
             }
@@ -184,6 +195,8 @@ final class GameModel {
         cancelPreview()
         masks = state.currentMasks()
         scores = zip(masks, state.targets).map { MatchEvaluator.iou($0, $1) }
+        let score = matchScore
+        closeness = score >= Self.closeThreshold ? 2 : score >= Self.warmThreshold ? 1 : 0
         revision += 1
     }
 }

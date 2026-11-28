@@ -9,6 +9,8 @@ final class Feedback {
 
     enum Sound: CaseIterable {
         case move, rotate, blocked, light, select, solved
+        /// The shadow just got noticeably closer to the target.
+        case near
     }
 
     static let soundKey = "settings.sound"
@@ -33,6 +35,7 @@ final class Feedback {
 
     private let light = UIImpactFeedbackGenerator(style: .light)
     private let rigid = UIImpactFeedbackGenerator(style: .rigid)
+    private let soft = UIImpactFeedbackGenerator(style: .soft)
     private let notify = UINotificationFeedbackGenerator()
 
     private init() {
@@ -48,6 +51,7 @@ final class Feedback {
             case .move, .select: light.impactOccurred(intensity: 0.6)
             case .rotate, .light: rigid.impactOccurred(intensity: 0.7)
             case .blocked: notify.notificationOccurred(.warning)
+            case .near: soft.impactOccurred(intensity: 1)
             case .solved: notify.notificationOccurred(.success)
             }
         }
@@ -133,6 +137,8 @@ final class Feedback {
         case .light: notes = [Note(freq: p.freq(degree: -3), start: 0, length: 0.12 * ring),
                               Note(freq: p.freq(degree: 1), start: 0.05, length: 0.14 * ring)]
         case .blocked: notes = [Note(freq: p.freq(semitones: -17), start: 0, length: 0.12 * ring)]
+        case .near: notes = [Note(freq: p.freq(degree: 2), start: 0, length: 0.08 * ring, gain: 0.8),
+                             Note(freq: p.freq(degree: 4), start: 0.06, length: 0.1 * ring, gain: 0.8)]
         case .solved:
             let step = 0.1
             notes = p.chord.enumerated().map { i, semis in
