@@ -177,9 +177,9 @@ struct GameView: View {
 private struct StatusBar: View {
     let game: GameModel
     @ScaledMetric(relativeTo: .headline) private var thumbScaled: CGFloat = 54
-    @ScaledMetric(relativeTo: .headline) private var ringScaled: CGFloat = 36
+    @ScaledMetric(relativeTo: .headline) private var ringScaled: CGFloat = 46
     private var thumb: CGFloat { min(thumbScaled, 76) }
-    private var ring: CGFloat { min(ringScaled, 50) }
+    private var ring: CGFloat { min(ringScaled, 64) }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -210,18 +210,18 @@ private struct StatusBar: View {
                 }
             }
             VStack(alignment: .leading, spacing: 2) {
-                matchText
+                Text("Moves \(game.state.moveCount)")
                     .font(.system(.headline, design: .rounded))
+                    .foregroundStyle(Theme.ink)
                     .monospacedDigit()
-                Text("Moves \(game.state.moveCount) · Par \(game.level.par)")
-                    .font(.system(.caption, design: .rounded))
+                detailText
+                    .font(.system(.caption, design: .rounded, weight: game.preview == nil ? .regular : .semibold))
                     .monospacedDigit()
-                    .foregroundStyle(Theme.ink.opacity(0.6))
             }
-            .tutorialAnchor(.match)
             Spacer(minLength: 0)
-            ProgressRing(value: game.matchScore, solved: game.solved)
+            ProgressRing(value: game.matchScore, preview: game.preview?.score, solved: game.solved)
                 .frame(width: ring, height: ring)
+                .tutorialAnchor(.match)
         }
         .padding(10)
         .background(.ultraThinMaterial, in: .rect(cornerRadius: 18))
@@ -231,8 +231,8 @@ private struct StatusBar: View {
 }
 
 extension StatusBar {
-    /// "62% match", or while previewing a rotation "62% → 81%" / "Can't turn here".
-    @ViewBuilder fileprivate var matchText: some View {
+    /// "Par 6", or while previewing a rotation "62% → 81%" / "Can't turn here".
+    @ViewBuilder fileprivate var detailText: some View {
         let now = Int((game.matchScore * 100).rounded())
         if let preview = game.preview {
             if let score = preview.score {
@@ -243,19 +243,27 @@ extension StatusBar {
                 Text("Can't turn here").foregroundStyle(Color(uiColor: Theme.target))
             }
         } else {
-            Text("\(now)% match")
-                .foregroundStyle(game.solved ? Color(uiColor: Theme.targetMatched) : Theme.ink)
+            Text("Par \(game.level.par)").foregroundStyle(Theme.ink.opacity(0.6))
         }
     }
 }
 
+/// The shadow match as a ring with the percentage inside (a check once solved).
+/// While previewing a rotation, a faint arc shows where the match would go.
 private struct ProgressRing: View {
     let value: Double
+    var preview: Double?
     let solved: Bool
 
     var body: some View {
         ZStack {
             Circle().stroke(Theme.ink.opacity(0.1), lineWidth: 5)
+            if let preview {
+                Circle()
+                    .trim(from: 0, to: preview)
+                    .stroke(Theme.accent.opacity(0.35), style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
             Circle()
                 .trim(from: 0, to: value)
                 .stroke(solved ? Color(uiColor: Theme.targetMatched) : Theme.accent,
@@ -263,7 +271,15 @@ private struct ProgressRing: View {
                 .rotationEffect(.degrees(-90))
                 .animation(.easeOut(duration: 0.25), value: value)
             if solved {
-                Image(systemName: "checkmark").font(.caption.bold()).foregroundStyle(Color(uiColor: Theme.targetMatched))
+                Image(systemName: "checkmark").font(.headline.bold()).foregroundStyle(Color(uiColor: Theme.targetMatched))
+            } else {
+                Text("\(Int((value * 100).rounded()))%")
+                    .font(.system(.caption2, design: .rounded, weight: .bold))
+                    .foregroundStyle(Theme.ink)
+                    .monospacedDigit()
+                    .minimumScaleFactor(0.6)
+                    .lineLimit(1)
+                    .padding(6)
             }
         }
     }
