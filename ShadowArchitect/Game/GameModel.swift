@@ -40,6 +40,7 @@ final class GameModel {
         state = s
         masks = s.currentMasks()
         scores = s.matchScores()
+        Feedback.shared.world = level.world
     }
 
     func select(_ piece: Int) {
