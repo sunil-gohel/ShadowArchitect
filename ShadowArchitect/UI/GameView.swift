@@ -60,9 +60,10 @@ struct GameView: View {
             }
         }
         .onAppear {
-            // First time only: not for players who already solved 1-1.
-            if level.id == TutorialStep.levelID && !tutorialDone && tutorialStep == nil
-                && !app.completedIDs.contains(level.id) {
+            // First time only (not for players who already solved 1-1), or when asked for in Settings.
+            let firstTime = !tutorialDone && !app.completedIDs.contains(level.id)
+            if level.id == TutorialStep.levelID && tutorialStep == nil && (firstTime || app.tutorialRequested) {
+                app.tutorialRequested = false
                 hintVisible = false
                 tutorialStep = .target
             }

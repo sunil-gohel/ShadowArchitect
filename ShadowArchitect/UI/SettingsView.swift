@@ -18,6 +18,14 @@ struct SettingsView: View {
                     Toggle("Sound Effects", isOn: $sound)
                     Toggle("Haptics", isOn: $haptics)
                 }
+                Section("Help") {
+                    Button {
+                        dismiss()
+                        app.replayTutorial()
+                    } label: {
+                        Label("Replay Tutorial", systemImage: "graduationcap")
+                    }
+                }
                 Section("Purchases") {
                     if store.isPurchased {
                         Label("Full game unlocked", systemImage: "checkmark.circle.fill")

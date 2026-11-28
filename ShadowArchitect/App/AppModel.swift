@@ -10,6 +10,8 @@ final class AppModel {
     let store: StoreManager
     var path: [Route] = []
     var showStore = false
+    /// Set by "Replay Tutorial"; level 1-1 shows the tutorial even if it was done before.
+    var tutorialRequested = false
 
     /// Best star count per completed level id.
     private(set) var stars: [String: Int]
@@ -107,6 +109,12 @@ final class AppModel {
         }
         stars[level.id] = max(stars[level.id] ?? 0, earned)
         ProgressStore.save(stars, to: defaults)
+    }
+
+    /// Opens level 1-1 with the tutorial, from anywhere.
+    func replayTutorial() {
+        tutorialRequested = true
+        path = [.game(levelID: TutorialStep.levelID)]
     }
 
     func resetProgress() {
