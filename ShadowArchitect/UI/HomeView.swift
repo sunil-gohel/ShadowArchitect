@@ -89,13 +89,15 @@ struct HomeView: View {
                 }
                 .padding(.horizontal, 24)
 
+                WorldProgressRow()
+
                 HStack(spacing: 6) {
                     Image(systemName: "star.fill").foregroundStyle(Theme.accent)
                     Text("\(model.totalStars) / \(model.maxStars)")
                         .monospacedDigit()
                 }
-                .font(.system(.subheadline, design: .rounded, weight: .semibold))
-                .foregroundStyle(Theme.ink.opacity(0.7))
+                .font(.system(.footnote, design: .rounded, weight: .semibold))
+                .foregroundStyle(Theme.ink.opacity(0.6))
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("\(model.totalStars) of \(model.maxStars) stars collected")
 
@@ -157,5 +159,78 @@ struct LogoMark: View {
             ctx.fill(right, with: .color(Color(red: 0.80, green: 0.40, blue: 0.18)))
         }
         .shadow(color: .black.opacity(0.12), radius: 12, y: 6)
+    }
+}
+
+/// One compact progress meter per world; tapping opens the level list.
+private struct WorldProgressRow: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        Button {
+            model.path.append(.levels)
+        } label: {
+            let columns = Array(repeating: GridItem(.flexible(), spacing: 12),
+                                count: typeSize.isAccessibilitySize ? 2 : LevelCatalog.worlds.count)
+            LazyVGrid(columns: columns, spacing: 12) {
+                ForEach(LevelCatalog.worlds) { world in
+                    WorldProgress(world: world)
+                }
+            }
+            .padding(12)
+            .background(.white.opacity(0.55), in: .rect(cornerRadius: 18))
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: 420)
+        .padding(.horizontal, 24)
+        .accessibilityHint("Opens the level list")
+    }
+}
+
+private struct WorldProgress: View {
+    let world: WorldInfo
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let levels = model.levels(inWorld: world.number)
+        let done = levels.filter { model.stars[$0.id] != nil }.count
+        let locked = !levels.isEmpty && levels.allSatisfy { model.lockState($0) == .needsPurchase }
+        let fraction = levels.isEmpty ? 0 : Double(done) / Double(levels.count)
+
+        VStack(alignment: .leading, spacing: 5) {
+            Text(world.name)
+                .font(.system(.caption, design: .rounded, weight: .semibold))
+                .foregroundStyle(Theme.ink.opacity(locked ? 0.45 : 0.8))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Theme.ink.opacity(0.08))
+                    Capsule()
+                        .fill(Color(uiColor: Theme.sky(world: world.number).0).mix(with: Theme.ink, by: 0.25))
+                        .frame(width: max(fraction > 0 ? 6 : 0, geo.size.width * fraction))
+                }
+            }
+            .frame(height: 6)
+            Group {
+                if locked {
+                    Label("Locked", systemImage: "lock.fill")
+                } else if done == levels.count {
+                    Label("Done", systemImage: "checkmark")
+                } else {
+                    Text("\(done)/\(levels.count)")
+                }
+            }
+            .font(.system(.caption2, design: .rounded, weight: .medium))
+            .foregroundStyle(Theme.ink.opacity(0.55))
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(locked
+            ? "World \(world.number), \(world.name), part of the full game"
+            : "World \(world.number), \(world.name), \(done) of \(levels.count) levels solved")
     }
 }
