@@ -37,9 +37,12 @@ struct WinView: View {
                         Label("\(app.dailyStreak)-day streak", systemImage: "flame.fill")
                             .font(.system(.headline, design: .rounded))
                             .foregroundStyle(Theme.accent)
-                        Text("Come back tomorrow for a new puzzle.")
-                            .font(.system(.subheadline, design: .rounded))
-                            .foregroundStyle(Theme.ink.opacity(0.65))
+                        TimelineView(.periodic(from: .now, by: 60)) { context in
+                            Text("Next puzzle in \(AppModel.timeUntilNextDaily(from: context.date))")
+                                .font(.system(.subheadline, design: .rounded))
+                                .foregroundStyle(Theme.ink.opacity(0.65))
+                                .monospacedDigit()
+                        }
                     }
                     ShareLink(item: DailyShare.text(level: level, moves: moves, stars: stars, streak: app.dailyStreak)) {
                         Label("Share Result", systemImage: "square.and.arrow.up")

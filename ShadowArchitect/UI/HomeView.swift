@@ -40,24 +40,37 @@ struct HomeView: View {
                         .buttonStyle(PrimaryButtonStyle())
                     }
                     if model.dailyAvailable {
-                        Button {
-                            model.openDaily()
-                        } label: {
-                            HStack(spacing: 8) {
-                                Image(systemName: model.dailySolvedToday ? "checkmark.circle.fill" : "calendar")
-                                Text(model.dailySolvedToday ? "Daily Puzzle · Done" : "Daily Puzzle")
-                                if model.dailyStreak > 0 {
-                                    Label("\(model.dailyStreak)", systemImage: "flame.fill")
-                                        .labelStyle(.titleAndIcon)
-                                        .foregroundStyle(Theme.accent)
-                                        .monospacedDigit()
+                        // Re-evaluated every minute, so the countdown ticks and the button resets at midnight.
+                        TimelineView(.periodic(from: .now, by: 60)) { context in
+                            let solved = model.dailySolvedToday
+                            let countdown = AppModel.timeUntilNextDaily(from: context.date)
+                            Button {
+                                model.openDaily()
+                            } label: {
+                                VStack(spacing: 2) {
+                                    HStack(spacing: 8) {
+                                        Image(systemName: solved ? "checkmark.circle.fill" : "calendar")
+                                        Text("Daily Puzzle")
+                                        if model.dailyStreak > 0 {
+                                            Label("\(model.dailyStreak)", systemImage: "flame.fill")
+                                                .labelStyle(.titleAndIcon)
+                                                .foregroundStyle(Theme.accent)
+                                                .monospacedDigit()
+                                        }
+                                    }
+                                    if solved {
+                                        Text("Done · next in \(countdown)")
+                                            .font(.system(.caption, design: .rounded, weight: .medium))
+                                            .foregroundStyle(Theme.ink.opacity(0.6))
+                                            .monospacedDigit()
+                                    }
                                 }
                             }
+                            .buttonStyle(SecondaryButtonStyle())
+                            .accessibilityLabel(solved
+                                ? "Daily puzzle, solved today. Next puzzle in \(countdown). \(model.dailyStreak) day streak"
+                                : "Daily puzzle, \(model.dailyStreak) day streak")
                         }
-                        .buttonStyle(SecondaryButtonStyle())
-                        .accessibilityLabel(model.dailySolvedToday
-                            ? "Daily puzzle, solved today, \(model.dailyStreak) day streak"
-                            : "Daily puzzle, \(model.dailyStreak) day streak")
                     }
                     Button {
                         model.path.append(.levels)

@@ -72,6 +72,16 @@ final class AppModel {
         return streak
     }
 
+    /// "6h 12m", "12m" or "under a minute" until the next daily puzzle (local midnight).
+    static func timeUntilNextDaily(from now: Date = Date()) -> String {
+        let cal = Calendar.current
+        let midnight = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: now))!
+        let minutes = Int(midnight.timeIntervalSince(now) / 60)
+        if minutes < 1 { return "under a minute" }
+        let h = minutes / 60, m = minutes % 60
+        return h > 0 ? "\(h)h \(m)m" : "\(m)m"
+    }
+
     static func dayKey(_ date: Date) -> String {
         let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!)
