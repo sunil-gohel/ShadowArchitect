@@ -11,6 +11,8 @@ struct GameView: View {
     @State private var findingSolution = false
     @State private var solutionMissing = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(TutorialStep.doneKey) private var tutorialDone = false
+    @State private var tutorialStep: TutorialStep?
 
     init(level: Level) {
         self.level = level
@@ -51,6 +53,38 @@ struct GameView: View {
                 .transition(reduceMotion ? .opacity : .scale(scale: 0.9).combined(with: .opacity))
             }
         }
+        .overlayPreferenceValue(TutorialAnchorKey.self) { anchors in
+            if let step = tutorialStep, !showWin, !game.isDemo {
+                TutorialOverlay(step: step, anchors: anchors, next: advanceTutorial, skip: finishTutorial)
+                    .transition(.opacity)
+            }
+        }
+        .onAppear {
+            // First time only: not for players who already solved 1-1.
+            if level.id == TutorialStep.levelID && !tutorialDone && tutorialStep == nil
+                && !app.completedIDs.contains(level.id) {
+                hintVisible = false
+                tutorialStep = .target
+            }
+        }
+        .onChange(of: game.state.moveCount) { old, new in
+            // Move and rotate steps finish once the player tries that control.
+            guard new > old, let step = tutorialStep, step.waitsForAction, let move = game.lastMove else { return }
+            let matches: Bool = switch (step, move) {
+            case (.move, .translate), (.rotate, .rotate): true
+            default: false
+            }
+            guard matches else { return }
+            Task {
+                try? await Task.sleep(for: .milliseconds(500))
+                if tutorialStep == step { advanceTutorial() }
+            }
+        }
+        .onChange(of: tutorialStep) { _, step in
+            if let step {
+                AccessibilityNotification.Announcement("\(step.title). \(step.message)").post()
+            }
+        }
         .navigationTitle(level.isDaily ? "Daily Puzzle" : "\(level.world)-\(level.index) · \(level.name)")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -75,12 +109,24 @@ struct GameView: View {
         }
         .onChange(of: game.solved) { _, solved in
             guard solved, !game.isDemo else { return }
+            if tutorialStep != nil { finishTutorial() }
             app.recordCompletion(level, stars: game.state.stars)
             Task {
                 try? await Task.sleep(for: .milliseconds(650))
                 withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.4)) { showWin = true }
             }
         }
+    }
+
+    private func advanceTutorial() {
+        withAnimation(.easeInOut(duration: 0.2)) {
+            if let next = tutorialStep?.next { tutorialStep = next } else { finishTutorial() }
+        }
+    }
+
+    private func finishTutorial() {
+        withAnimation(.easeInOut(duration: 0.2)) { tutorialStep = nil }
+        tutorialDone = true
     }
 
     private func replay() {
@@ -132,6 +178,7 @@ private struct StatusBar: View {
                         .clipShape(.rect(cornerRadius: 10))
                         .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.ink.opacity(0.1)))
                         .accessibilityHidden(true)
+                        .tutorialAnchor(.target, isActive: k == 0)
                 }
             }
             VStack(alignment: .leading, spacing: 2) {
@@ -143,6 +190,7 @@ private struct StatusBar: View {
                     .monospacedDigit()
                     .foregroundStyle(Theme.ink.opacity(0.6))
             }
+            .tutorialAnchor(.match)
             Spacer(minLength: 0)
             ProgressRing(value: game.matchScore, solved: game.solved)
                 .frame(width: ring, height: ring)
@@ -264,6 +312,17 @@ private struct ControlPanel: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var dotScaled: CGFloat = 26
     private var dot: CGFloat { min(dotScaled, 36) }
+    @ScaledMetric(relativeTo: .body) private var padScaled: CGFloat = PadMetrics.base
+    @State private var panelWidth: CGFloat = 0
+
+    /// Width the move and rotate pads need side by side (3 buttons each, plus depth buttons).
+    private var sideBySideWidth: CGFloat {
+        let s = PadMetrics.clamp(padScaled)
+        let move = 3 * s + 8 + (game.showsDepthControls ? s + 8 : 0)
+        let rotate = 3 * s + 8
+        return move + 12 + rotate
+    }
+    private var stacked: Bool { panelWidth > 0 && panelWidth < sideBySideWidth }
 
     var body: some View {
         VStack(spacing: 10) {
@@ -314,17 +373,14 @@ private struct ControlPanel: View {
             }
 
             // Side by side when there's room; stacked with large text or narrow screens.
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .center, spacing: 12) {
-                    MovePad(game: game)
-                    Spacer(minLength: 0)
-                    RotatePad(game: game)
-                }
-                VStack(spacing: 12) {
-                    MovePad(game: game)
-                    RotatePad(game: game)
-                }
+            let layout = stacked ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+            layout {
+                MovePad(game: game).tutorialAnchor(.movePad)
+                if !stacked { Spacer(minLength: 0) }
+                RotatePad(game: game).tutorialAnchor(.rotatePad)
             }
+            .frame(maxWidth: .infinity)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { panelWidth = $0 }
         }
         .padding(12)
         .background(.ultraThinMaterial, in: .rect(cornerRadius: 22))

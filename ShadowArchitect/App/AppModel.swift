@@ -114,6 +114,7 @@ final class AppModel {
         ProgressStore.save(stars, to: defaults)
         dailyCompleted = []
         defaults.removeObject(forKey: Self.dailyKey)
+        defaults.removeObject(forKey: TutorialStep.doneKey)
         // Also forget the saved camera views.
         for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(SceneController.cameraKeyPrefix) {
             defaults.removeObject(forKey: key)

@@ -26,6 +26,8 @@ final class GameModel {
         var isBlocked: Bool { placements == nil }
     }
     private(set) var preview: RotationPreview?
+    /// The last move that changed the puzzle (used by the tutorial).
+    private(set) var lastMove: Move?
 
     /// True while (and after) the game plays a solution by itself. Demo solves don't count.
     private(set) var isDemo = false
@@ -155,6 +157,7 @@ final class GameModel {
     private func perform(_ move: Move, sound: Feedback.Sound) {
         guard !solved else { return }
         if state.apply(move) {
+            lastMove = move
             refresh()
             if state.isSolved {
                 solved = true
