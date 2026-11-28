@@ -24,7 +24,7 @@ struct HomeView: View {
                         .foregroundStyle(Theme.ink)
                     Text("Turn the blocks. Shape the shadow.")
                         .font(.system(.body, design: .rounded))
-                        .foregroundStyle(Theme.ink.opacity(0.6))
+                        .foregroundStyle(Theme.secondaryText)
                 }
                 .multilineTextAlignment(.center)
 
@@ -54,14 +54,14 @@ struct HomeView: View {
                                         if model.dailyStreak > 0 {
                                             Label("\(model.dailyStreak)", systemImage: "flame.fill")
                                                 .labelStyle(.titleAndIcon)
-                                                .foregroundStyle(Theme.accent)
+                                                .foregroundStyle(Theme.accentText)
                                                 .monospacedDigit()
                                         }
                                     }
                                     if solved {
                                         Text("Done · next in \(countdown)")
                                             .font(.system(.caption, design: .rounded, weight: .medium))
-                                            .foregroundStyle(Theme.ink.opacity(0.6))
+                                            .foregroundStyle(Theme.secondaryText)
                                             .monospacedDigit()
                                     }
                                 }
@@ -97,7 +97,7 @@ struct HomeView: View {
                         .monospacedDigit()
                 }
                 .font(.system(.footnote, design: .rounded, weight: .semibold))
-                .foregroundStyle(Theme.ink.opacity(0.6))
+                .foregroundStyle(Theme.secondaryText)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("\(model.totalStars) of \(model.maxStars) stars collected")
 
@@ -223,7 +223,7 @@ private struct WorldProgress: View {
                 }
             }
             .font(.system(.caption2, design: .rounded, weight: .medium))
-            .foregroundStyle(Theme.ink.opacity(0.55))
+            .foregroundStyle(Theme.secondaryText)
             .monospacedDigit()
             .lineLimit(1)
             .minimumScaleFactor(0.7)

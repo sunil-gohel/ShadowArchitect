@@ -107,20 +107,20 @@ struct TutorialOverlay: View {
                 Text("\(step.rawValue + 1) of \(TutorialStep.allCases.count)")
                     .font(.system(.caption, design: .rounded))
                     .monospacedDigit()
-                    .foregroundStyle(Theme.ink.opacity(0.55))
+                    .foregroundStyle(Theme.secondaryText)
             }
             Text(step.message)
                 .font(.system(.subheadline, design: .rounded))
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button("Skip Tutorial", action: skip)
-                    .foregroundStyle(Theme.ink.opacity(0.6))
+                    .foregroundStyle(Theme.secondaryText)
                 Spacer()
                 Button(step.next == nil ? "Got It" : "Next", action: next)
                     .fontWeight(.semibold)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
-                    .background(Theme.accent, in: .capsule)
+                    .background(Theme.accentFill, in: .capsule)
                     .foregroundStyle(.white)
             }
             .font(.system(.subheadline, design: .rounded))

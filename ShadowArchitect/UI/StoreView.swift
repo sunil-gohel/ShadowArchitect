@@ -49,7 +49,7 @@ struct StoreView: View {
                             if store.loadFailed && !store.isLoading {
                                 Text("Price unavailable — check your connection. Tap Unlock to try again.")
                                     .font(.footnote)
-                                    .foregroundStyle(Theme.ink.opacity(0.6))
+                                    .foregroundStyle(Theme.secondaryText)
                                     .multilineTextAlignment(.center)
                             }
                         }
@@ -62,7 +62,7 @@ struct StoreView: View {
 
                     Text("Payment is charged to your Apple Account. The purchase is tied to your Apple Account and can be restored on your other devices. Family Sharing is supported.")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.secondaryText)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: 420)
                 }

@@ -10,7 +10,7 @@ struct ShadowArchitectApp: App {
             RootView()
                 .environment(model)
                 .environment(model.store)
-                .tint(Theme.accent)
+                .tint(Theme.accentText)
         }
     }
 }

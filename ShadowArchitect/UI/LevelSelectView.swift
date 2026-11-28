@@ -54,17 +54,17 @@ struct LevelSelectView: View {
                         .font(.system(.title3, design: .rounded, weight: .bold))
                     Text(world.subtitle)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.secondaryText)
                 }
                 if !typeSize.isAccessibilitySize { Spacer() }
                 if playable.isEmpty {
                     Label("Full game", systemImage: "lock.fill")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Theme.ink.opacity(0.5))
+                        .foregroundStyle(Theme.secondaryText)
                 } else {
                     Label("\(earned)/\(playable.count * 3)", systemImage: "star.fill")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Theme.ink.opacity(0.6))
+                        .foregroundStyle(Theme.secondaryText)
                         .labelStyle(.titleAndIcon)
                 }
             }
@@ -125,7 +125,7 @@ private struct LevelTile: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 2)
-                        .background(Theme.accent, in: .capsule)
+                        .background(Theme.accentFill, in: .capsule)
                         .offset(y: -8)
                         .accessibilityHidden(true)
                 }
@@ -161,14 +161,14 @@ private struct FullGameBanner: View {
                 RoundedRectangle(cornerRadius: 14)
                     .fill(Theme.worldColor(world.number))
                     .frame(width: badge, height: badge)
-                    .overlay(Image(systemName: "lock.fill").font(.title3).foregroundStyle(Theme.ink.opacity(0.55)))
+                    .overlay(Image(systemName: "lock.fill").font(.title3).foregroundStyle(Theme.secondaryText))
                 VStack(alignment: .leading, spacing: 3) {
                     Text(wholeWorld ? "Part of the full game" : "\(levels.count) more levels in the full game")
                         .font(.system(.headline, design: .rounded))
                         .foregroundStyle(Theme.ink)
                     Text(detail)
                         .font(.system(.subheadline, design: .rounded))
-                        .foregroundStyle(Theme.ink.opacity(0.6))
+                        .foregroundStyle(Theme.secondaryText)
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
@@ -177,7 +177,7 @@ private struct FullGameBanner: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
-                    .background(Theme.accent, in: .capsule)
+                    .background(Theme.accentFill, in: .capsule)
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)

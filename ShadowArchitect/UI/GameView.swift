@@ -334,9 +334,9 @@ extension StatusBar {
             }
         } else if !game.solved && game.closeness > 0 {
             Text("Par \(game.level.par) · \(game.closeness == 2 ? "Almost there!" : "Getting warmer")")
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(Theme.accentText)
         } else {
-            Text("Par \(game.level.par)").foregroundStyle(Theme.ink.opacity(0.6))
+            Text("Par \(game.level.par)").foregroundStyle(Theme.secondaryText)
         }
     }
 }
@@ -406,7 +406,7 @@ private struct HintBanner: View {
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             Button(action: dismiss) { Image(systemName: "xmark").font(.caption.bold()) }
-                .foregroundStyle(Theme.ink.opacity(0.5))
+                .foregroundStyle(Theme.secondaryText)
                 .accessibilityLabel("Dismiss hint")
         }
         .padding(12)
@@ -444,7 +444,7 @@ private struct DemoBar: View {
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
                         .frame(minHeight: 44)
-                        .background(game.demoFinished ? Theme.accent : Theme.surface.opacity(0.85), in: .capsule)
+                        .background(game.demoFinished ? Theme.accentFill : Theme.surface.opacity(0.85), in: .capsule)
                         .foregroundStyle(game.demoFinished ? .white : Theme.ink)
                 }
             }
@@ -669,7 +669,7 @@ private struct RotatePad: View {
                     ForEach(["Tip", "Spin", "Roll"], id: \.self) { name in
                         Text(name)
                             .font(.system(.caption2, design: .rounded, weight: .semibold))
-                            .foregroundStyle(Theme.ink.opacity(0.6))
+                            .foregroundStyle(Theme.secondaryText)
                             .lineLimit(1)
                             .minimumScaleFactor(0.6)
                     }
@@ -688,7 +688,7 @@ private struct RotatePad: View {
             if !previewUsed {
                 Text("Hold to preview")
                     .font(.system(.caption2, design: .rounded, weight: .semibold))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(Theme.accentText)
                     .accessibilityHidden(true)
             }
         }

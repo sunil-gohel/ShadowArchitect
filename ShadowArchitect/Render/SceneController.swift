@@ -16,7 +16,10 @@ final class SceneController: NSObject {
     private var pieces: [Entity] = []
     /// See-through copies of each piece, shown at the previewed rotation.
     private var ghosts: [Entity] = []
-    private var cubeMaterials: [(selected: SimpleMaterial, idle: SimpleMaterial)] = []
+    private var cubeMaterials: [(selected: any RealityKit.Material, idle: any RealityKit.Material)] = []
+    /// Colored squares on the floor under the selected piece (shows which piece and where it is in depth).
+    private let footprint = Entity()
+    private let footprintMesh = MeshResource.generatePlane(width: 0.86, depth: 0.86, cornerRadius: 0.12)
     private var overlays: [ModelEntity] = []
     // Kept so their colors can follow light/dark mode.
     private var floorEntity: ModelEntity?
@@ -110,6 +113,7 @@ final class SceneController: NSObject {
         pad.position = SIMD3(s.x / 2, 0.005, s.z / 2)
         root.addChild(pad)
         padEntity = pad
+        root.addChild(footprint)
 
         // Back wall (plane z = 0, facing +z).
         let back = ModelEntity(mesh: .generatePlane(width: maxX - minX, height: wallHeight),
@@ -149,7 +153,12 @@ final class SceneController: NSObject {
         let cubeMesh = MeshResource.generateBox(size: 0.92, cornerRadius: 0.1)
         for (i, shape) in level.shapes.enumerated() {
             let color = Theme.pieceColors[i % Theme.pieceColors.count]
-            let selected = SimpleMaterial(color: color, roughness: 0.35, isMetallic: false)
+            // Selected: full color with a soft glow of its own color, so it stands out from the others.
+            var selected = PhysicallyBasedMaterial()
+            selected.baseColor = .init(tint: color)
+            selected.roughness = 0.35
+            selected.emissiveColor = .init(color: color)
+            selected.emissiveIntensity = 0.35
             let idle = SimpleMaterial(color: color.desaturated(0.45), roughness: 0.6, isMetallic: false)
             cubeMaterials.append((selected, idle))
             let piece = Entity()
@@ -412,6 +421,7 @@ final class SceneController: NSObject {
                     for case let cube as ModelEntity in piece.children { cube.model?.materials = [m] }
                 }
             }
+            updateFootprint(model)
             updateOverlays(model)
         }
 
@@ -437,6 +447,21 @@ final class SceneController: NSObject {
         let rot = simd_float3x3(rows: [SIMD3(m[0], m[1], m[2]), SIMD3(m[3], m[4], m[5]), SIMD3(m[6], m[7], m[8])])
         let t = shape.renderTranslation(p)
         return Transform(scale: .one, rotation: simd_quatf(rot), translation: SIMD3(Float(t.x), Float(t.y), Float(t.z)))
+    }
+
+    private func updateFootprint(_ model: GameModel) {
+        footprint.children.removeAll()
+        let i = model.selected
+        let color = Theme.pieceColors[i % Theme.pieceColors.count]
+        var material = UnlitMaterial(color: color)
+        material.blending = .transparent(opacity: .init(floatLiteral: 0.4))
+        // One square per occupied floor cell (x, z), whatever the piece's height.
+        var seen = Set<[Int]>()
+        for c in model.state.cells(ofPiece: i) where seen.insert([c.x, c.z]).inserted {
+            let square = ModelEntity(mesh: footprintMesh, materials: [material])
+            square.position = SIMD3(Float(c.x) + 0.5, 0.012, Float(c.z) + 0.5)
+            footprint.addChild(square)
+        }
     }
 
     private func updateGhosts(_ model: GameModel) {

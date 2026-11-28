@@ -23,11 +23,11 @@ struct WinView: View {
             Text("\(moves) moves · par \(level.par)")
                 .font(.system(.body, design: .rounded))
                 .monospacedDigit()
-                .foregroundStyle(Theme.ink.opacity(0.65))
+                .foregroundStyle(Theme.secondaryText)
             if stars < 3 {
                 Text("Solve it in \(level.par) moves for three stars.")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.secondaryText)
                     .multilineTextAlignment(.center)
             }
 
@@ -36,11 +36,11 @@ struct WinView: View {
                     VStack(spacing: 6) {
                         Label("\(app.dailyStreak)-day streak", systemImage: "flame.fill")
                             .font(.system(.headline, design: .rounded))
-                            .foregroundStyle(Theme.accent)
+                            .foregroundStyle(Theme.accentText)
                         TimelineView(.periodic(from: .now, by: 60)) { context in
                             Text("Next puzzle in \(AppModel.timeUntilNextDaily(from: context.date))")
                                 .font(.system(.subheadline, design: .rounded))
-                                .foregroundStyle(Theme.ink.opacity(0.65))
+                                .foregroundStyle(Theme.secondaryText)
                                 .monospacedDigit()
                         }
                     }
@@ -136,7 +136,7 @@ private struct UpsellCard: View {
                     .foregroundStyle(Theme.ink)
                 Text("You've reached the end of the free levels.")
                     .font(.system(.subheadline, design: .rounded))
-                    .foregroundStyle(Theme.ink.opacity(0.65))
+                    .foregroundStyle(Theme.secondaryText)
             }
             .multilineTextAlignment(.center)
 
@@ -157,7 +157,7 @@ private struct UpsellCard: View {
                                 .foregroundStyle(Theme.ink)
                             Text(world.subtitle)
                                 .font(.system(.caption, design: .rounded))
-                                .foregroundStyle(Theme.ink.opacity(0.6))
+                                .foregroundStyle(Theme.secondaryText)
                         }
                         Spacer(minLength: 0)
                     }
@@ -183,7 +183,7 @@ private struct UpsellCard: View {
 
             Text("One-time purchase · No ads · No subscription")
                 .font(.system(.caption, design: .rounded))
-                .foregroundStyle(Theme.ink.opacity(0.55))
+                .foregroundStyle(Theme.secondaryText)
         }
         .alert("Store", isPresented: Binding(get: { store.message != nil }, set: { if !$0 { store.message = nil } })) {
             Button("OK") { store.message = nil }

@@ -77,21 +77,21 @@ struct HintCard: View {
                 .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 Button(action: close) { Image(systemName: "xmark").font(.caption.bold()) }
-                    .foregroundStyle(Theme.ink.opacity(0.5))
+                    .foregroundStyle(Theme.secondaryText)
                     .accessibilityLabel("Close hint")
             }
             if case let .hint(step, _) = content {
                 HStack {
                     Text("Hint \(step) of 3")
                         .font(.system(.caption, design: .rounded))
-                        .foregroundStyle(Theme.ink.opacity(0.55))
+                        .foregroundStyle(Theme.secondaryText)
                     Spacer()
                     Button(step == 1 ? "Show Next Move" : "Watch Solution",
                            action: step == 1 ? nextHint : watchSolution)
                         .font(.system(.subheadline, design: .rounded, weight: .semibold))
                         .padding(.horizontal, 14)
                         .padding(.vertical, 6)
-                        .background(Theme.accent, in: .capsule)
+                        .background(Theme.accentFill, in: .capsule)
                         .foregroundStyle(.white)
                 }
             }

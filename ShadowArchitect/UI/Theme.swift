@@ -10,10 +10,17 @@ enum Theme {
         UIColor { $0.userInterfaceStyle == .dark ? dark : light }
     }
 
+    /// Bright orange for icons, rings, glows and outlines (not for text: too light on cream).
     static let accent = Color(red: 0.96, green: 0.55, blue: 0.26)
+    /// Deep orange behind white text (buttons, badges): 5.4 : 1 contrast.
+    static let accentFill = Color(uiColor: rgb(0.70, 0.29, 0.09))
+    /// Orange for text and tinted text buttons: deep on cream (4.9 : 1), bright at night (7.2 : 1).
+    static let accentText = Color(uiColor: dynamic(rgb(0.70, 0.29, 0.09), rgb(0.96, 0.55, 0.26)))
     static let inkUI = dynamic(rgb(0.16, 0.15, 0.22), rgb(0.93, 0.91, 0.96))
     static let paperUI = dynamic(rgb(0.98, 0.95, 0.90), rgb(0.11, 0.10, 0.14))
     static let ink = Color(uiColor: inkUI)
+    /// Captions and secondary labels (at least 5.2 : 1 in both modes).
+    static let secondaryText = Color(uiColor: inkUI).opacity(0.7)
     static let paper = Color(uiColor: paperUI)
     /// Raised cards and buttons (white on paper; a lifted grey at night). Usually used with opacity.
     static let surface = Color(uiColor: dynamic(.white, rgb(0.22, 0.21, 0.28)))
@@ -27,12 +34,14 @@ enum Theme {
                                     UIColor(red: 0.03, green: 0.02, blue: 0.07, alpha: 0.78))
 
     /// Per-world sky colors (top, bottom): pastel by day, deep at night.
+    /// Four clearly different hues so worlds are easy to tell apart:
+    /// Dawn gold (41°), Noon sky blue (208°), Dusk magenta-coral (331°), Twin Suns mint (146°).
     static func sky(world: Int) -> (UIColor, UIColor) {
         switch world {
-        case 1: return (dynamic(rgb(1.00, 0.88, 0.78), rgb(0.38, 0.25, 0.22)), dynamic(rgb(0.99, 0.96, 0.91), rgb(0.13, 0.11, 0.14)))
-        case 2: return (dynamic(rgb(0.78, 0.90, 1.00), rgb(0.18, 0.27, 0.40)), dynamic(rgb(0.96, 0.98, 1.00), rgb(0.10, 0.12, 0.17)))
-        case 3: return (dynamic(rgb(0.98, 0.76, 0.80), rgb(0.38, 0.20, 0.29)), dynamic(rgb(0.98, 0.92, 0.88), rgb(0.14, 0.10, 0.14)))
-        default: return (dynamic(rgb(0.82, 0.80, 0.98), rgb(0.27, 0.23, 0.44)), dynamic(rgb(0.95, 0.94, 1.00), rgb(0.11, 0.10, 0.18)))
+        case 1: return (dynamic(rgb(1.00, 0.86, 0.55), rgb(0.42, 0.31, 0.12)), dynamic(rgb(0.99, 0.96, 0.88), rgb(0.13, 0.11, 0.10)))
+        case 2: return (dynamic(rgb(0.72, 0.87, 1.00), rgb(0.14, 0.27, 0.42)), dynamic(rgb(0.95, 0.98, 1.00), rgb(0.10, 0.12, 0.17)))
+        case 3: return (dynamic(rgb(0.99, 0.70, 0.84), rgb(0.40, 0.16, 0.30)), dynamic(rgb(0.99, 0.93, 0.95), rgb(0.14, 0.10, 0.14)))
+        default: return (dynamic(rgb(0.70, 0.93, 0.80), rgb(0.13, 0.34, 0.25)), dynamic(rgb(0.94, 0.99, 0.96), rgb(0.09, 0.13, 0.12)))
         }
     }
 
@@ -83,7 +92,7 @@ struct PrimaryButtonStyle: ButtonStyle {
             .padding(.horizontal, 20)
             .padding(.vertical, 14)
             .frame(maxWidth: 320)
-            .background(Theme.accent, in: .capsule)
+            .background(Theme.accentFill, in: .capsule)
             .opacity(configuration.isPressed ? 0.8 : 1)
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
     }
