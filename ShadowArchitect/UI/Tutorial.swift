@@ -49,7 +49,7 @@ enum TutorialStep: Int, CaseIterable {
     var message: String {
         switch self {
         case .target: "The outline is the shadow you need to make. The dark fill is the shadow your piece casts now."
-        case .move: "Use these arrows to move the piece. Try one now."
+        case .move: "Use these arrows to move the piece, or drag the piece itself. Try it now."
         case .rotate: "These turn the piece. Hold one to preview the result before you let go. Try one now."
         case .match: "This ring shows how well your shadow matches. Reach 100% to solve the level, in par moves or fewer for three stars."
         }

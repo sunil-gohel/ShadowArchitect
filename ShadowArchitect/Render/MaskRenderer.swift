@@ -7,7 +7,11 @@ import UIKit
 enum MaskRenderer {
     /// `ghost` is a previewed shadow: drawn in the accent color while the live shadow fades back.
     static func image(current: ShadowMask?, ghost: ShadowMask? = nil, target: ShadowMask, matched: Bool, mirrored: Bool,
-                      pixelsPerSample: Int = 8, background: UIColor? = nil, crop: Bool = false) -> CGImage? {
+                      pixelsPerSample: Int = 8, background: UIColor? = nil, crop: Bool = false,
+                      dark: Bool = false) -> CGImage? {
+        // Dynamic theme colors are resolved for the requested appearance (drawing happens off-screen).
+        let traits = UITraitCollection(userInterfaceStyle: dark ? .dark : .light)
+        func resolved(_ c: UIColor) -> UIColor { c.resolvedColor(with: traits) }
         // Optional crop to the union of both silhouettes (for small HUD previews).
         var i0 = 0, j0 = 0, i1 = target.width - 1, j1 = target.height - 1
         if crop {
@@ -37,11 +41,11 @@ enum MaskRenderer {
         }
 
         if let background {
-            ctx.setFillColor(background.cgColor)
+            ctx.setFillColor(resolved(background).cgColor)
             ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
         }
 
-        let targetColor = matched ? Theme.targetMatched : Theme.target
+        let targetColor = resolved(matched ? Theme.targetMatched : Theme.target)
 
         // Target interior tint (stronger once matched).
         ctx.setFillColor(targetColor.withAlphaComponent(matched ? 0.26 : 0.14).cgColor)
@@ -49,7 +53,8 @@ enum MaskRenderer {
 
         // Live shadow.
         if let current {
-            ctx.setFillColor(UIColor(red: 0.12, green: 0.10, blue: 0.18, alpha: ghost == nil ? 0.62 : 0.2).cgColor)
+            let shadow = resolved(Theme.shadowFill)
+            ctx.setFillColor((ghost == nil ? shadow : shadow.withAlphaComponent(0.2)).cgColor)
             for j in j0...j1 { for i in i0...i1 where current[i, j] { ctx.fill(rect(i, j)) } }
         }
 

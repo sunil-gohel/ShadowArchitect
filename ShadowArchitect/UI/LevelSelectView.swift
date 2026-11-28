@@ -114,7 +114,7 @@ private struct LevelTile: View {
                 }
             }
             .frame(maxWidth: .infinity, minHeight: tileHeight)
-            .background(state == .unlocked ? Theme.worldColor(world) : Color.white.opacity(0.6),
+            .background(state == .unlocked ? Theme.worldColor(world) : Theme.surface.opacity(0.6),
                         in: .rect(cornerRadius: 16))
             .overlay(RoundedRectangle(cornerRadius: 16)
                 .stroke(isNext ? Theme.accent : Theme.ink.opacity(0.08), lineWidth: isNext ? 3 : 1))
@@ -181,7 +181,7 @@ private struct FullGameBanner: View {
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.white.opacity(0.7), in: .rect(cornerRadius: 18))
+            .background(Theme.surface.opacity(0.7), in: .rect(cornerRadius: 18))
             .overlay(RoundedRectangle(cornerRadius: 18).stroke(Theme.accent.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])))
         }
         .buttonStyle(.plain)

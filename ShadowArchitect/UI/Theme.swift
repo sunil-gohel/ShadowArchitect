@@ -1,18 +1,38 @@
 import SwiftUI
 import UIKit
 
+/// App colors. Each has a light and a dark ("night") version and follows the system appearance.
 enum Theme {
-    static let accent = Color(red: 0.96, green: 0.55, blue: 0.26)
-    static let ink = Color(red: 0.16, green: 0.15, blue: 0.22)
-    static let paper = Color(red: 0.98, green: 0.95, blue: 0.90)
+    private static func rgb(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat) -> UIColor {
+        UIColor(red: r, green: g, blue: b, alpha: 1)
+    }
+    private static func dynamic(_ light: UIColor, _ dark: UIColor) -> UIColor {
+        UIColor { $0.userInterfaceStyle == .dark ? dark : light }
+    }
 
-    /// Per-world sky colors (top, bottom).
+    static let accent = Color(red: 0.96, green: 0.55, blue: 0.26)
+    static let inkUI = dynamic(rgb(0.16, 0.15, 0.22), rgb(0.93, 0.91, 0.96))
+    static let paperUI = dynamic(rgb(0.98, 0.95, 0.90), rgb(0.11, 0.10, 0.14))
+    static let ink = Color(uiColor: inkUI)
+    static let paper = Color(uiColor: paperUI)
+    /// Raised cards and buttons (white on paper; a lifted grey at night). Usually used with opacity.
+    static let surface = Color(uiColor: dynamic(.white, rgb(0.22, 0.21, 0.28)))
+
+    /// Light-mode ink and paper, for artwork that stays the same in both modes (the logo).
+    static let fixedInk = Color(uiColor: rgb(0.16, 0.15, 0.22))
+    static let fixedPaper = Color(uiColor: rgb(0.98, 0.95, 0.90))
+
+    /// The live shadow on the wall (darker than the wall in both modes).
+    static let shadowFill = dynamic(UIColor(red: 0.12, green: 0.10, blue: 0.18, alpha: 0.62),
+                                    UIColor(red: 0.03, green: 0.02, blue: 0.07, alpha: 0.78))
+
+    /// Per-world sky colors (top, bottom): pastel by day, deep at night.
     static func sky(world: Int) -> (UIColor, UIColor) {
         switch world {
-        case 1: return (UIColor(red: 1.00, green: 0.88, blue: 0.78, alpha: 1), UIColor(red: 0.99, green: 0.96, blue: 0.91, alpha: 1))
-        case 2: return (UIColor(red: 0.78, green: 0.90, blue: 1.00, alpha: 1), UIColor(red: 0.96, green: 0.98, blue: 1.00, alpha: 1))
-        case 3: return (UIColor(red: 0.98, green: 0.76, blue: 0.80, alpha: 1), UIColor(red: 0.98, green: 0.92, blue: 0.88, alpha: 1))
-        default: return (UIColor(red: 0.82, green: 0.80, blue: 0.98, alpha: 1), UIColor(red: 0.95, green: 0.94, blue: 1.00, alpha: 1))
+        case 1: return (dynamic(rgb(1.00, 0.88, 0.78), rgb(0.38, 0.25, 0.22)), dynamic(rgb(0.99, 0.96, 0.91), rgb(0.13, 0.11, 0.14)))
+        case 2: return (dynamic(rgb(0.78, 0.90, 1.00), rgb(0.18, 0.27, 0.40)), dynamic(rgb(0.96, 0.98, 1.00), rgb(0.10, 0.12, 0.17)))
+        case 3: return (dynamic(rgb(0.98, 0.76, 0.80), rgb(0.38, 0.20, 0.29)), dynamic(rgb(0.98, 0.92, 0.88), rgb(0.14, 0.10, 0.14)))
+        default: return (dynamic(rgb(0.82, 0.80, 0.98), rgb(0.27, 0.23, 0.44)), dynamic(rgb(0.95, 0.94, 1.00), rgb(0.11, 0.10, 0.18)))
         }
     }
 
@@ -30,11 +50,11 @@ enum Theme {
     /// Names matching `pieceColors`, for hints.
     static let pieceNames = ["blue", "orange", "purple"]
 
-    static let wall = UIColor(red: 0.97, green: 0.95, blue: 0.91, alpha: 1)
-    static let floor = UIColor(red: 0.88, green: 0.84, blue: 0.78, alpha: 1)
+    static let wall = dynamic(rgb(0.97, 0.95, 0.91), rgb(0.33, 0.33, 0.41))
+    static let floor = dynamic(rgb(0.88, 0.84, 0.78), rgb(0.21, 0.20, 0.26))
     /// Target outline (high contrast against both wall and shadow).
-    static let target = UIColor(red: 0.90, green: 0.25, blue: 0.35, alpha: 1)
-    static let targetMatched = UIColor(red: 0.18, green: 0.65, blue: 0.45, alpha: 1)
+    static let target = dynamic(rgb(0.90, 0.25, 0.35), rgb(1.00, 0.45, 0.52))
+    static let targetMatched = dynamic(rgb(0.18, 0.65, 0.45), rgb(0.33, 0.82, 0.60))
 }
 
 /// Centers its content vertically when it fits and scrolls when it doesn't (large text sizes).
@@ -78,7 +98,7 @@ struct SecondaryButtonStyle: ButtonStyle {
             .padding(.horizontal, 20)
             .padding(.vertical, 14)
             .frame(maxWidth: 320)
-            .background(.white.opacity(0.8), in: .capsule)
+            .background(Theme.surface.opacity(0.8), in: .capsule)
             .overlay(Capsule().stroke(Theme.ink.opacity(0.12)))
             .opacity(configuration.isPressed ? 0.8 : 1)
     }

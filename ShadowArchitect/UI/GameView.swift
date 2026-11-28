@@ -22,50 +22,25 @@ struct GameView: View {
         _hintVisible = State(initialValue: level.hint != nil)
     }
 
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    /// iPad and other wide windows: controls in a side column instead of over the scene.
+    private var usesSidePanel: Bool { horizontalSizeClass == .regular }
+
     var body: some View {
         ZStack {
-            GameSceneView(model: game, revision: game.revision, blockedRevision: game.blockedRevision,
-                          previewRevision: game.previewRevision, cameraResetRevision: game.cameraResetRevision)
-                .ignoresSafeArea()
-
-            VStack(spacing: 10) {
-                StatusBar(game: game)
-                if let hint {
-                    HintCard(content: hint, nextHint: showNextMoveHint, watchSolution: watchSolution, close: closeHint)
-                        .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
-                } else if hintVisible, let hint = level.hint {
-                    HintBanner(text: hint) { withAnimation { hintVisible = false } }
-                        .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+            if usesSidePanel {
+                HStack(spacing: 0) {
+                    scene
+                        .overlay(alignment: .topTrailing) { resetViewButton.padding(12) }
+                    hud
+                        .padding(.top, 12)
+                        .frame(width: 380)
+                        .background(Theme.paper.ignoresSafeArea())
                 }
-                if game.cameraMoved && !game.isDemo {
-                    HStack {
-                        Spacer()
-                        Button {
-                            game.resetCamera()
-                        } label: {
-                            Label("Reset View", systemImage: "camera.rotate")
-                                .font(.system(.footnote, design: .rounded, weight: .semibold))
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 8)
-                                .frame(minHeight: 36)
-                                .background(.ultraThinMaterial, in: .capsule)
-                        }
-                        .foregroundStyle(Theme.ink)
-                        .accessibilityLabel("Reset camera view")
-                    }
-                    .transition(.opacity)
-                }
-                Spacer()
-                if game.isDemo || findingSolution {
-                    DemoBar(game: game, finding: findingSolution)
-                        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
-                } else {
-                    ControlPanel(game: game)
-                }
+            } else {
+                scene
+                hud.frame(maxWidth: 640)
             }
-            .padding(.horizontal, 12)
-            .padding(.bottom, 8)
-            .frame(maxWidth: 640)
 
             if showWin {
                 Color.black.opacity(0.25).ignoresSafeArea()
@@ -155,6 +130,61 @@ struct GameView: View {
         }
     }
 
+    // MARK: Layout pieces
+
+    private var scene: some View {
+        GameSceneView(model: game, revision: game.revision, blockedRevision: game.blockedRevision,
+                      previewRevision: game.previewRevision, cameraResetRevision: game.cameraResetRevision)
+            .ignoresSafeArea()
+    }
+
+    /// Status, hints and controls: over the scene on iPhone, in the side column on iPad.
+    private var hud: some View {
+        VStack(spacing: 10) {
+            StatusBar(game: game)
+            if let hint {
+                HintCard(content: hint, nextHint: showNextMoveHint, watchSolution: watchSolution, close: closeHint)
+                    .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+            } else if hintVisible, let hint = level.hint {
+                HintBanner(text: hint) { withAnimation { hintVisible = false } }
+                    .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+            }
+            if !usesSidePanel {
+                HStack {
+                    Spacer()
+                    resetViewButton
+                }
+            }
+            Spacer()
+            if game.isDemo || findingSolution {
+                DemoBar(game: game, finding: findingSolution)
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+            } else {
+                ControlPanel(game: game)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.bottom, 8)
+    }
+
+    @ViewBuilder private var resetViewButton: some View {
+        if game.cameraMoved && !game.isDemo {
+            Button {
+                game.resetCamera()
+            } label: {
+                Label("Reset View", systemImage: "camera.rotate")
+                    .font(.system(.footnote, design: .rounded, weight: .semibold))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .frame(minHeight: 36)
+                    .background(.ultraThinMaterial, in: .capsule)
+            }
+            .foregroundStyle(Theme.ink)
+            .accessibilityLabel("Reset camera view")
+            .transition(.opacity)
+        }
+    }
+
     // MARK: Hints
 
     private func requestHint() {
@@ -234,6 +264,7 @@ struct GameView: View {
 
 private struct StatusBar: View {
     let game: GameModel
+    @Environment(\.colorScheme) private var colorScheme
     @ScaledMetric(relativeTo: .headline) private var thumbScaled: CGFloat = 54
     @ScaledMetric(relativeTo: .headline) private var ringScaled: CGFloat = 46
     private var thumb: CGFloat { min(thumbScaled, 76) }
@@ -246,7 +277,7 @@ private struct StatusBar: View {
                 if let img = MaskRenderer.image(current: game.masks[k], ghost: game.preview?.masks?[k],
                                                 target: target, matched: matched,
                                                 mirrored: game.level.lights[k].wall == .left, pixelsPerSample: 4,
-                                                background: Theme.wall, crop: true) {
+                                                background: Theme.wall, crop: true, dark: colorScheme == .dark) {
                     Image(decorative: img, scale: 1)
                         .interpolation(.none)
                         .resizable()
@@ -413,7 +444,7 @@ private struct DemoBar: View {
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
                         .frame(minHeight: 44)
-                        .background(game.demoFinished ? Theme.accent : .white.opacity(0.85), in: .capsule)
+                        .background(game.demoFinished ? Theme.accent : Theme.surface.opacity(0.85), in: .capsule)
                         .foregroundStyle(game.demoFinished ? .white : Theme.ink)
                 }
             }
@@ -484,7 +515,7 @@ private struct ControlPanel: View {
                             .font(.system(.subheadline, design: .rounded, weight: .semibold))
                             .padding(.horizontal, 14)
                             .frame(minHeight: 44)
-                            .background(.white.opacity(0.85), in: .capsule)
+                            .background(Theme.surface.opacity(0.85), in: .capsule)
                     }
                     .foregroundStyle(Theme.ink)
                     .disabled(!game.state.canUndo)
@@ -540,7 +571,7 @@ private struct PadButton: View {
                 }
             }
             .frame(width: size, height: size)
-            .background(.white.opacity(0.85), in: .rect(cornerRadius: 12))
+            .background(Theme.surface.opacity(0.85), in: .rect(cornerRadius: 12))
             .foregroundStyle(Theme.ink)
         }
         .buttonRepeatBehavior(.enabled)
@@ -714,7 +745,7 @@ private struct RotateButton: View {
 
     private var background: Color {
         if previewBlocked { return Color(uiColor: Theme.target).opacity(0.25) }
-        return .white.opacity(pressed && inside ? 0.65 : 0.85)
+        return Theme.surface.opacity(pressed && inside ? 0.65 : 0.85)
     }
 
     private func changed(_ location: CGPoint) {

@@ -59,6 +59,12 @@ If no simulator is listed, install one in **Xcode → Settings → Components �
     `group.com.sunilgohel.shadowarchitect` (both targets' entitlements).
 11. **App Store link in shares:** once the app is listed, set `AppLinks.appStoreID` (in `DailyShare.swift`)
     to the numeric Apple ID from App Store Connect.
+12. **Game Center:** in App Store Connect → your app → Game Center, create these (IDs must match
+    `GameCenter.swift`):
+    - Leaderboards (classic, high score wins): `com.sunilgohel.shadowarchitect.stars` (total stars),
+      `com.sunilgohel.shadowarchitect.streak` (daily streak).
+    - Achievements (prefix `com.sunilgohel.shadowarchitect.`): `first_solve`, `all_levels`,
+      `world1_complete` … `world4_complete`, `world1_perfect` … `world4_perfect`, `streak_7`, `streak_30`.
 
 ## How the App Store guidelines are covered
 

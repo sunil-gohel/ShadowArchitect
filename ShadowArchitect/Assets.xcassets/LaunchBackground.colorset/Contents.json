@@ -6,6 +6,14 @@
         "components" : { "alpha" : "1.000", "blue" : "0.900", "green" : "0.950", "red" : "0.980" }
       },
       "idiom" : "universal"
+    },
+    {
+      "appearances" : [ { "appearance" : "luminosity", "value" : "dark" } ],
+      "color" : {
+        "color-space" : "srgb",
+        "components" : { "alpha" : "1.000", "blue" : "0.140", "green" : "0.100", "red" : "0.110" }
+      },
+      "idiom" : "universal"
     }
   ],
   "info" : { "author" : "xcode", "version" : 1 }

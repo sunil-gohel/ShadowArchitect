@@ -6,6 +6,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage(Feedback.soundKey) private var sound = true
     @AppStorage(Feedback.hapticsKey) private var haptics = true
+    @AppStorage(AppearanceSetting.key) private var appearance = AppearanceSetting.system
     @State private var confirmReset = false
 
     /// Served by GitHub Pages from docs/privacy.html (required by App Review). Keep this page online.
@@ -14,9 +15,28 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section("Display") {
+                    Picker("Appearance", selection: $appearance) {
+                        ForEach(AppearanceSetting.allCases) { Text($0.title).tag($0) }
+                    }
+                }
                 Section("Feedback") {
                     Toggle("Sound Effects", isOn: $sound)
                     Toggle("Haptics", isOn: $haptics)
+                }
+                Section("Game Center") {
+                    Button {
+                        dismiss()
+                        GameCenter.shared.openDashboard()
+                    } label: {
+                        Label("Achievements & Leaderboards", systemImage: "trophy")
+                    }
+                    .disabled(!GameCenter.shared.isAuthenticated)
+                    if !GameCenter.shared.isAuthenticated {
+                        Text("Sign in to Game Center in the Settings app to earn achievements.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 Section("Help") {
                     Button {

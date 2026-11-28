@@ -21,6 +21,33 @@ enum Route: Hashable {
     case daily(day: String)
 }
 
+/// The player's choice in Settings → Appearance.
+enum AppearanceSetting: String, CaseIterable, Identifiable {
+    case system, light, dark
+    static let key = "settings.appearance"
+    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .system: nil
+        case .light: .light
+        case .dark: .dark
+        }
+    }
+}
+
+/// Applies the Appearance setting. Each sheet is its own presentation, so sheets need it too.
+private struct AppAppearance: ViewModifier {
+    @AppStorage(AppearanceSetting.key) private var appearance = AppearanceSetting.system
+    func body(content: Content) -> some View {
+        content.preferredColorScheme(appearance.colorScheme)
+    }
+}
+
+extension View {
+    func appAppearance() -> some View { modifier(AppAppearance()) }
+}
+
 struct RootView: View {
     @Environment(AppModel.self) private var model
 
@@ -43,9 +70,19 @@ struct RootView: View {
                 }
         }
         .sheet(isPresented: $model.showStore) {
-            StoreView()
+            StoreView().appAppearance()
         }
         .onOpenURL { model.handle(url: $0) }
+        .appAppearance()
+        .task {
+            GameCenter.shared.onAuthenticated = { [model] in
+                model.reportGameCenter()
+                // Show the access point if we're on the home screen.
+                GameCenter.shared.showAccessPoint(model.path.isEmpty)
+            }
+            GameCenter.shared.authenticate()
+        }
+        .onChange(of: model.path.isEmpty) { _, onHome in GameCenter.shared.showAccessPoint(onHome) }
     }
 }
 

@@ -122,6 +122,7 @@ final class AppModel {
             ProgressStore.save(stars, to: defaults)
         }
         pushToCloud()
+        reportGameCenter()
     }
 
     /// Opens level 1-1 with the tutorial, from anywhere.
@@ -248,6 +249,10 @@ extension AppModel {
         kv.set(Array(dailyCompleted).sorted(), forKey: CloudKey.daily)
         kv.set(defaults.bool(forKey: TutorialStep.doneKey), forKey: CloudKey.tutorialDone)
         updateWidget()
+    }
+
+    func reportGameCenter() {
+        GameCenter.shared.report(stars: stars, levels: levels, streak: dailyStreak)
     }
 
     // MARK: - Widget

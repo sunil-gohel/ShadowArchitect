@@ -117,7 +117,7 @@ struct HomeView: View {
             }
         }
         .sheet(isPresented: $showSettings) {
-            SettingsView()
+            SettingsView().appAppearance()
         }
     }
 }
@@ -128,12 +128,12 @@ struct LogoMark: View {
         Canvas { ctx, size in
             let s = min(size.width, size.height)
             let r = CGRect(x: 0, y: 0, width: s, height: s)
-            ctx.fill(Path(roundedRect: r, cornerRadius: s * 0.22), with: .color(Theme.paper))
+            ctx.fill(Path(roundedRect: r, cornerRadius: s * 0.22), with: .color(Theme.fixedPaper))
             // Shadow silhouette.
             var shadow = Path()
             shadow.addRect(CGRect(x: s * 0.18, y: s * 0.22, width: s * 0.22, height: s * 0.5))
             shadow.addRect(CGRect(x: s * 0.18, y: s * 0.50, width: s * 0.48, height: s * 0.22))
-            ctx.fill(shadow, with: .color(Theme.ink.opacity(0.75)))
+            ctx.fill(shadow, with: .color(Theme.fixedInk.opacity(0.75)))
             // Block (isometric cube).
             let cx = s * 0.66, cy = s * 0.50, e = s * 0.17
             var top = Path()
@@ -179,7 +179,7 @@ private struct WorldProgressRow: View {
                 }
             }
             .padding(12)
-            .background(.white.opacity(0.55), in: .rect(cornerRadius: 18))
+            .background(Theme.surface.opacity(0.55), in: .rect(cornerRadius: 18))
         }
         .buttonStyle(.plain)
         .frame(maxWidth: 420)

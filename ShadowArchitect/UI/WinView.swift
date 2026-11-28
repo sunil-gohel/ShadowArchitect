@@ -165,7 +165,7 @@ private struct UpsellCard: View {
                 }
             }
             .padding(12)
-            .background(.white.opacity(0.6), in: .rect(cornerRadius: 16))
+            .background(Theme.surface.opacity(0.6), in: .rect(cornerRadius: 16))
 
             Button {
                 Task { await store.purchaseOrLoad() }

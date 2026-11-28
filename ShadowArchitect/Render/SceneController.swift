@@ -18,6 +18,12 @@ final class SceneController: NSObject {
     private var ghosts: [Entity] = []
     private var cubeMaterials: [(selected: SimpleMaterial, idle: SimpleMaterial)] = []
     private var overlays: [ModelEntity] = []
+    // Kept so their colors can follow light/dark mode.
+    private var floorEntity: ModelEntity?
+    private var padEntity: ModelEntity?
+    private var backWall: ModelEntity?
+    private var leftWall: ModelEntity?
+    private weak var lastModel: GameModel?
     private var keyLight = DirectionalLight()
 
     private var lastRevision = -1
@@ -37,6 +43,20 @@ final class SceneController: NSObject {
     private let yawRange: ClosedRange<Float>
 
     var onSelectPiece: ((Int) -> Void)?
+    /// Called with a one-cell step when the player drags a piece.
+    var onDragStep: ((Int3) -> Void)?
+
+    // Drag-to-move state.
+    private struct Drag {
+        /// Screen-space vector of one cell along each allowed board axis.
+        var axes: [(step: Int3, screen: CGVector)]
+        /// Finger travel already turned into moves.
+        var consumed: CGVector = .zero
+    }
+    private var drag: Drag?
+    private var canDrag = true
+    private var depthAllowed = false
+    private var selectedPiece = 0
     /// Called with true when the camera leaves its default view, false when it returns.
     var onCameraMovedChange: ((Bool) -> Void)?
 
@@ -55,14 +75,17 @@ final class SceneController: NSObject {
         (arView as? SceneARView)?.onLayout = { [weak self] in self?.updateCamera() }
         setUpView()
         buildScene()
+        applyPalette()
+        // The view only learns its real appearance once it's on screen, and the player can switch modes.
+        arView.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { [weak self] (_: ARView, _: UITraitCollection) in
+            self?.applyPalette()
+        }
         installGestures()
     }
 
     // MARK: - Setup
 
     private func setUpView() {
-        let sky = Theme.sky(world: level.world).0
-        arView.environment.background = .color(sky)
         arView.renderOptions.formUnion([.disableMotionBlur, .disableDepthOfField, .disableCameraGrain, .disableFaceMesh])
         arView.scene.addAnchor(root)
     }
@@ -79,18 +102,21 @@ final class SceneController: NSObject {
                                 materials: [SimpleMaterial(color: Theme.floor, roughness: 0.95, isMetallic: false)])
         floor.position = SIMD3((minX + maxX) / 2, 0, floorDepth / 2)
         root.addChild(floor)
+        floorEntity = floor
 
         // Play-area tile so the player can see where pieces can go.
         let pad = ModelEntity(mesh: .generatePlane(width: s.x, depth: s.z, cornerRadius: 0.15),
                               materials: [SimpleMaterial(color: Theme.floor.darker(0.06), roughness: 0.9, isMetallic: false)])
         pad.position = SIMD3(s.x / 2, 0.005, s.z / 2)
         root.addChild(pad)
+        padEntity = pad
 
         // Back wall (plane z = 0, facing +z).
         let back = ModelEntity(mesh: .generatePlane(width: maxX - minX, height: wallHeight),
                                materials: [SimpleMaterial(color: Theme.wall, roughness: 1, isMetallic: false)])
         back.position = SIMD3((minX + maxX) / 2, wallHeight / 2, 0)
         root.addChild(back)
+        backWall = back
 
         // Left wall (plane x = 0, facing +x).
         if hasLeftWall {
@@ -99,6 +125,7 @@ final class SceneController: NSObject {
             left.orientation = simd_quatf(angle: .pi / 2, axis: SIMD3(0, 1, 0))
             left.position = SIMD3(0, wallHeight / 2, floorDepth / 2)
             root.addChild(left)
+            leftWall = left
         }
 
         // Shadow + target overlays, one per light, in the exact sampled region of its wall.
@@ -163,6 +190,22 @@ final class SceneController: NSObject {
 
         root.addChild(camera)
         updateCamera()
+    }
+
+    // MARK: - Appearance
+
+    private var isDark: Bool { arView.traitCollection.userInterfaceStyle == .dark }
+
+    /// Colors for the sky, floor and walls in the current appearance (day or night palette).
+    private func applyPalette() {
+        let traits = arView.traitCollection
+        func c(_ color: UIColor) -> UIColor { color.resolvedColor(with: traits) }
+        arView.environment.background = .color(c(Theme.sky(world: level.world).0))
+        floorEntity?.model?.materials = [SimpleMaterial(color: c(Theme.floor), roughness: 0.95, isMetallic: false)]
+        padEntity?.model?.materials = [SimpleMaterial(color: c(Theme.floor).darker(0.06), roughness: 0.9, isMetallic: false)]
+        backWall?.model?.materials = [SimpleMaterial(color: c(Theme.wall), roughness: 1, isMetallic: false)]
+        leftWall?.model?.materials = [SimpleMaterial(color: c(Theme.wall).darker(0.03), roughness: 1, isMetallic: false)]
+        if let lastModel { updateOverlays(lastModel) }
     }
 
     // MARK: - Camera
@@ -253,7 +296,69 @@ final class SceneController: NSObject {
         }
     }
 
+    /// The piece under a screen point, if any.
+    private func piece(at point: CGPoint) -> Int? {
+        var e = arView.entity(at: point)
+        while let current = e {
+            if current.name.hasPrefix("piece-"), let i = Int(current.name.dropFirst(6)) { return i }
+            e = current.parent
+        }
+        return nil
+    }
+
+    /// Starts dragging piece `i`: measures how far one cell along each board axis moves on screen.
+    private func beginDrag(piece i: Int) {
+        let center = pieces[i].visualBounds(relativeTo: nil).center
+        guard let origin = arView.project(center) else { return }
+        var steps = [Int3(1, 0, 0), Int3(0, 1, 0)]
+        if depthAllowed { steps.append(Int3(0, 0, 1)) }
+        let axes: [(step: Int3, screen: CGVector)] = steps.compactMap { step in
+            let world = center + SIMD3(Float(step.x), Float(step.y), Float(step.z))
+            guard let p = arView.project(world) else { return nil }
+            let v = CGVector(dx: p.x - origin.x, dy: p.y - origin.y)
+            // Axes that barely move on screen (pointing at the camera) can't be dragged reliably.
+            return hypot(v.dx, v.dy) > 8 ? (step, v) : nil
+        }
+        drag = Drag(axes: axes)
+    }
+
+    /// Turns finger travel into whole-cell moves along whichever axis it follows best.
+    private func continueDrag(translation t: CGPoint) {
+        guard var d = drag else { return }
+        for _ in 0..<6 { // a fast flick can cover a few cells at once
+            let rx = t.x - d.consumed.dx, ry = t.y - d.consumed.dy
+            var best: (index: Int, cells: CGFloat)?
+            for (k, axis) in d.axes.enumerated() {
+                let v = axis.screen
+                let cells = (rx * v.dx + ry * v.dy) / (v.dx * v.dx + v.dy * v.dy)
+                if abs(cells) > abs(best?.cells ?? 0) { best = (k, cells) }
+            }
+            guard let b = best, abs(b.cells) >= 0.6 else { break }
+            let sign: CGFloat = b.cells > 0 ? 1 : -1
+            let axis = d.axes[b.index]
+            d.consumed.dx += axis.screen.dx * sign
+            d.consumed.dy += axis.screen.dy * sign
+            let s = Int(sign)
+            onDragStep?(Int3(axis.step.x * s, axis.step.y * s, axis.step.z * s))
+        }
+        drag = d
+    }
+
     @objc private func handlePan(_ g: UIPanGestureRecognizer) {
+        // A pan that starts on a piece moves it; anywhere else it orbits the camera.
+        if g.state == .began, canDrag, let i = piece(at: g.location(in: arView)) {
+            if i != selectedPiece { onSelectPiece?(i) }
+            beginDrag(piece: i)
+            return
+        }
+        if drag != nil {
+            if g.state == .changed {
+                continueDrag(translation: g.translation(in: arView))
+            } else if g.state != .began {
+                drag = nil
+            }
+            return
+        }
         switch g.state {
         case .began:
             panStart = (yaw, pitch)
@@ -283,6 +388,10 @@ final class SceneController: NSObject {
     // MARK: - Sync with game state
 
     func sync(with model: GameModel) {
+        lastModel = model
+        canDrag = !model.solved && !model.isDemo
+        depthAllowed = model.showsDepthControls
+        selectedPiece = model.selected
         let state = model.state
         let animated = lastRevision >= 0
 
@@ -347,7 +456,7 @@ final class SceneController: NSObject {
             let light = level.lights[k]
             guard let image = MaskRenderer.image(current: model.masks[k], ghost: model.preview?.masks?[k],
                                                  target: model.targets[k],
-                                                 matched: matched[k], mirrored: light.wall == .left),
+                                                 matched: matched[k], mirrored: light.wall == .left, dark: isDark),
                   let texture = try? TextureResource(image: image, options: .init(semantic: .color))
             else { continue }
             var material = UnlitMaterial()
@@ -402,6 +511,7 @@ struct GameSceneView: UIViewRepresentable {
     func makeUIView(context: Context) -> ARView {
         let c = context.coordinator
         c.onSelectPiece = { [model] i in model.select(i) }
+        c.onDragStep = { [model] step in model.translate(step.x, step.y, step.z) }
         c.onCameraMovedChange = { [model] moved in
             // Deferred: this can fire while SwiftUI is updating the view.
             Task { @MainActor in if model.cameraMoved != moved { model.cameraMoved = moved } }
