@@ -213,3 +213,14 @@ import Testing
         }
     }
 }
+
+@Suite struct ShareGridTests {
+    @Test func cellRowsCropAndOrientTopDown() {
+        // An L: two cells tall on the left, plus one cell to the right at the bottom.
+        let board = Board(size: Int3(4, 4, 2))
+        let cells = [Int3(1, 0, 0), Int3(1, 1, 0), Int3(2, 0, 0)]
+        let mask = ShadowProjector.project(cells: cells, direction: Vec3(0, 0, -1), wall: .back, board: board)
+        #expect(mask.cellRows(filled: "#", empty: ".") == ["#.", "##"])
+        #expect(mask.cellRows(filled: "#", empty: ".", mirrored: true) == [".#", "##"])
+    }
+}

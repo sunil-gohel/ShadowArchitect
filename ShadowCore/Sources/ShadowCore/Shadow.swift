@@ -193,3 +193,31 @@ public enum MatchEvaluator {
 
     public static let solvedThreshold = 0.97
 }
+
+extension ShadowMask {
+    /// The filled shape at one-square-per-cell resolution, cropped to its bounds, top row first.
+    /// A cell counts as filled when at least half of its samples are. Used for share text.
+    public func cellRows(filled: String = "⬛", empty: String = "⬜", mirrored: Bool = false) -> [String] {
+        let r = resolution
+        let cols = width / r, rows = height / r
+        var cells = Array(repeating: Array(repeating: false, count: cols), count: rows)
+        for cj in 0..<rows {
+            for ci in 0..<cols {
+                var count = 0
+                for j in cj * r..<(cj + 1) * r {
+                    for i in ci * r..<(ci + 1) * r where self[i, j] { count += 1 }
+                }
+                cells[cj][ci] = count * 2 >= r * r
+            }
+        }
+        let usedRows = (0..<rows).filter { cells[$0].contains(true) }
+        let usedCols = (0..<cols).filter { c in cells.contains { $0[c] } }
+        guard let r0 = usedRows.first, let r1 = usedRows.last,
+              let c0 = usedCols.first, let c1 = usedCols.last else { return [] }
+        // Rows are stored bottom-up (v points up); print top-down.
+        return (r0...r1).reversed().map { row in
+            let line = (c0...c1).map { cells[row][$0] ? filled : empty }
+            return (mirrored ? line.reversed() : line).joined()
+        }
+    }
+}
