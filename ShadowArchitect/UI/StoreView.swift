@@ -88,12 +88,13 @@ struct StoreView: View {
 private struct Feature: View {
     let icon: String
     let text: String
+    @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 28
 
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: icon)
                 .foregroundStyle(Theme.accent)
-                .frame(width: 28)
+                .frame(width: iconWidth)
             Text(text)
                 .font(.system(.body, design: .rounded))
         }

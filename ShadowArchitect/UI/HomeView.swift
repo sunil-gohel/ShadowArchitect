@@ -5,16 +5,18 @@ struct HomeView: View {
     @Environment(AppModel.self) private var model
     @Environment(StoreManager.self) private var store
     @State private var showSettings = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         ZStack {
             LinearGradient(colors: [Color(uiColor: Theme.sky(world: 1).0), Theme.paper], startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()
 
+            CenteredScrollView {
             VStack(spacing: 28) {
                 Spacer()
                 LogoMark()
-                    .frame(width: 150, height: 150)
+                    .frame(width: typeSize.isAccessibilitySize ? 96 : 150, height: typeSize.isAccessibilitySize ? 96 : 150)
                     .accessibilityHidden(true)
                 VStack(spacing: 6) {
                     Text("Shadow Architect")
@@ -87,6 +89,7 @@ struct HomeView: View {
                 Spacer(minLength: 12)
             }
             .padding()
+            }
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {

@@ -34,11 +34,28 @@ enum Theme {
     static let targetMatched = UIColor(red: 0.18, green: 0.65, blue: 0.45, alpha: 1)
 }
 
+/// Centers its content vertically when it fits and scrolls when it doesn't (large text sizes).
+struct CenteredScrollView<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        GeometryReader { geo in
+            ScrollView {
+                content
+                    .frame(maxWidth: .infinity, minHeight: geo.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+    }
+}
+
 struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline)
+            .multilineTextAlignment(.center)
             .foregroundStyle(.white)
+            .padding(.horizontal, 20)
             .padding(.vertical, 14)
             .frame(maxWidth: 320)
             .background(Theme.accent, in: .capsule)
@@ -51,7 +68,9 @@ struct SecondaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline)
+            .multilineTextAlignment(.center)
             .foregroundStyle(Theme.ink)
+            .padding(.horizontal, 20)
             .padding(.vertical, 14)
             .frame(maxWidth: 320)
             .background(.white.opacity(0.8), in: .capsule)
@@ -63,12 +82,14 @@ struct SecondaryButtonStyle: ButtonStyle {
 struct StarsView: View {
     let count: Int
     var size: CGFloat = 14
+    /// Stars grow with Dynamic Type, up to 1.8x.
+    @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
 
     var body: some View {
         HStack(spacing: 2) {
             ForEach(0..<3, id: \.self) { i in
                 Image(systemName: i < count ? "star.fill" : "star")
-                    .font(.system(size: size, weight: .semibold))
+                    .font(.system(size: size * min(scale, 1.8), weight: .semibold))
                     .foregroundStyle(i < count ? Theme.accent : Theme.ink.opacity(0.25))
             }
         }

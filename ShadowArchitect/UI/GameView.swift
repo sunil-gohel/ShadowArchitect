@@ -43,9 +43,11 @@ struct GameView: View {
 
             if showWin {
                 Color.black.opacity(0.25).ignoresSafeArea()
-                WinView(level: level, moves: game.state.moveCount, stars: game.state.stars,
-                        replay: replay, watchSolution: watchSolution)
-                    .transition(.scale(scale: 0.9).combined(with: .opacity))
+                CenteredScrollView {
+                    WinView(level: level, moves: game.state.moveCount, stars: game.state.stars,
+                            replay: replay, watchSolution: watchSolution)
+                }
+                .transition(.scale(scale: 0.9).combined(with: .opacity))
             }
         }
         .navigationTitle(level.isDaily ? "Daily Puzzle" : "\(level.world)-\(level.index) · \(level.name)")
@@ -108,6 +110,10 @@ struct GameView: View {
 
 private struct StatusBar: View {
     let game: GameModel
+    @ScaledMetric(relativeTo: .headline) private var thumbScaled: CGFloat = 54
+    @ScaledMetric(relativeTo: .headline) private var ringScaled: CGFloat = 36
+    private var thumb: CGFloat { min(thumbScaled, 76) }
+    private var ring: CGFloat { min(ringScaled, 50) }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -121,7 +127,7 @@ private struct StatusBar: View {
                         .interpolation(.none)
                         .resizable()
                         .scaledToFit()
-                        .frame(width: 54, height: 54)
+                        .frame(width: thumb, height: thumb)
                         .clipShape(.rect(cornerRadius: 10))
                         .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.ink.opacity(0.1)))
                         .accessibilityHidden(true)
@@ -138,7 +144,7 @@ private struct StatusBar: View {
             }
             Spacer(minLength: 0)
             ProgressRing(value: game.matchScore, solved: game.solved)
-                .frame(width: 36, height: 36)
+                .frame(width: ring, height: ring)
         }
         .padding(10)
         .background(.ultraThinMaterial, in: .rect(cornerRadius: 18))
@@ -233,8 +239,10 @@ private struct DemoBar: View {
                     withAnimation { game.stopDemo() }
                 } label: {
                     Text(game.demoFinished ? "Try It Yourself" : "Stop")
+                        .multilineTextAlignment(.center)
                         .padding(.horizontal, 14)
-                        .frame(height: 44)
+                        .padding(.vertical, 8)
+                        .frame(minHeight: 44)
                         .background(game.demoFinished ? Theme.accent : .white.opacity(0.85), in: .capsule)
                         .foregroundStyle(game.demoFinished ? .white : Theme.ink)
                 }
@@ -252,6 +260,9 @@ private struct DemoBar: View {
 
 private struct ControlPanel: View {
     let game: GameModel
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .body) private var dotScaled: CGFloat = 26
+    private var dot: CGFloat { min(dotScaled, 36) }
 
     var body: some View {
         VStack(spacing: 10) {
@@ -261,10 +272,10 @@ private struct ControlPanel: View {
                             Button { game.select(i) } label: {
                                 Circle()
                                     .fill(Color(uiColor: Theme.pieceColors[i % Theme.pieceColors.count]))
-                                    .frame(width: 26, height: 26)
+                                    .frame(width: dot, height: dot)
                                     .overlay(Circle().stroke(.white, lineWidth: game.selected == i ? 3 : 0))
                                     .shadow(color: .black.opacity(game.selected == i ? 0.3 : 0), radius: 3)
-                                    .frame(width: 44, height: 44)
+                                    .frame(width: max(44, dot + 12), height: max(44, dot + 12))
                             }
                             .accessibilityLabel("Select piece \(i + 1)")
                             .accessibilityAddTraits(game.selected == i ? .isSelected : [])
@@ -276,9 +287,10 @@ private struct ControlPanel: View {
                             Button { game.cycleLight(k) } label: {
                                 Label("Sun \(sunLabel(game.state.lightPresets[k], of: light.presets.count))",
                                       systemImage: "sun.max.fill")
+                                    .labelStyle(CompactLabelStyle(iconOnly: typeSize.isAccessibilitySize))
                                     .font(.system(.subheadline, design: .rounded, weight: .semibold))
                                     .padding(.horizontal, 14)
-                                    .frame(height: 44)
+                                    .frame(minHeight: 44)
                                     .background(Color.yellow.opacity(0.35), in: .capsule)
                             }
                             .foregroundStyle(Theme.ink)
@@ -287,21 +299,30 @@ private struct ControlPanel: View {
                     }
                     Button { game.undo() } label: {
                         Label("Undo", systemImage: "arrow.uturn.backward")
+                            .labelStyle(CompactLabelStyle(iconOnly: typeSize.isAccessibilitySize))
                             .font(.system(.subheadline, design: .rounded, weight: .semibold))
                             .padding(.horizontal, 14)
-                            .frame(height: 44)
+                            .frame(minHeight: 44)
                             .background(.white.opacity(0.85), in: .capsule)
                     }
                     .foregroundStyle(Theme.ink)
                     .disabled(!game.state.canUndo)
                     .opacity(game.state.canUndo ? 1 : 0.45)
                     .buttonRepeatBehavior(.enabled)
+                    .accessibilityLabel("Undo")
             }
 
-            HStack(alignment: .center, spacing: 12) {
-                MovePad(game: game)
-                Spacer(minLength: 0)
-                RotatePad(game: game)
+            // Side by side when there's room; stacked with large text or narrow screens.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: 12) {
+                    MovePad(game: game)
+                    Spacer(minLength: 0)
+                    RotatePad(game: game)
+                }
+                VStack(spacing: 12) {
+                    MovePad(game: game)
+                    RotatePad(game: game)
+                }
             }
         }
         .padding(12)
@@ -322,19 +343,25 @@ private struct PadButton: View {
     var axis: ShadowCore.Axis?
     var hint: String?
     let action: () -> Void
+    @ScaledMetric(relativeTo: .body) private var scaled: CGFloat = PadMetrics.base
+    private var size: CGFloat { PadMetrics.clamp(scaled) }
 
     var body: some View {
         Button(action: action) {
             Group {
                 if let text {
-                    Text(text).font(.system(.caption, design: .rounded, weight: .bold))
+                    Text(text)
+                        .font(.system(.caption, design: .rounded, weight: .bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .padding(.horizontal, 2)
                 } else if let axis {
-                    RotationGlyph(symbol: symbol, axis: axis)
+                    RotationGlyph(symbol: symbol, axis: axis, size: size)
                 } else {
-                    Image(systemName: symbol).font(.system(size: 18, weight: .semibold))
+                    Image(systemName: symbol).font(.system(size: size * 0.39, weight: .semibold))
                 }
             }
-            .frame(width: 46, height: 46)
+            .frame(width: size, height: size)
             .background(.white.opacity(0.85), in: .rect(cornerRadius: 12))
             .foregroundStyle(Theme.ink)
         }
@@ -344,40 +371,66 @@ private struct PadButton: View {
     }
 }
 
+/// Pad button size: grows with Dynamic Type, capped so both pads still fit on a phone.
+enum PadMetrics {
+    static let base: CGFloat = 46
+    static func clamp(_ scaled: CGFloat) -> CGFloat { min(max(scaled, base), 62) }
+}
+
+/// Text and icon normally; icon only when space is tight (VoiceOver still reads the title).
+struct CompactLabelStyle: LabelStyle {
+    let iconOnly: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        if iconOnly {
+            configuration.icon
+        } else {
+            HStack(spacing: 6) {
+                configuration.icon
+                configuration.title
+            }
+        }
+    }
+}
+
 /// A rotation arrow drawn around its axis, as seen from the front:
 /// Tip turns around a left–right axis, Spin around a vertical axis, Roll around the axis pointing at you.
 private struct RotationGlyph: View {
     let symbol: String
     let axis: ShadowCore.Axis
+    var size: CGFloat = PadMetrics.base
 
     var body: some View {
+        let glyph = size * 0.65
         ZStack {
             switch axis {
             case .x:
-                Capsule().fill(Theme.accent).frame(width: 30, height: 2.5)
+                Capsule().fill(Theme.accent).frame(width: glyph, height: 2.5)
             case .y:
-                Capsule().fill(Theme.accent).frame(width: 2.5, height: 30)
+                Capsule().fill(Theme.accent).frame(width: 2.5, height: glyph)
             case .z:
                 Circle().fill(Theme.accent).frame(width: 6, height: 6)
             }
             Image(systemName: symbol)
-                .font(.system(size: 20, weight: .semibold))
+                .font(.system(size: size * 0.43, weight: .semibold))
                 .scaleEffect(x: axis == .x ? 0.5 : 1, y: axis == .y ? 0.5 : 1)
         }
-        .frame(width: 30, height: 30)
+        .frame(width: glyph, height: glyph)
     }
 }
 
 private struct MovePad: View {
     let game: GameModel
+    @ScaledMetric(relativeTo: .body) private var scaled: CGFloat = PadMetrics.base
+    private var size: CGFloat { PadMetrics.clamp(scaled) }
 
     var body: some View {
         HStack(spacing: 8) {
             Grid(horizontalSpacing: 4, verticalSpacing: 4) {
                 GridRow {
-                    Color.clear.frame(width: 46, height: 46)
+                    Color.clear.frame(width: size, height: size)
                     PadButton(symbol: "arrow.up", label: "Move up") { game.translate(0, 1, 0) }
-                    Color.clear.frame(width: 46, height: 46)
+                    Color.clear.frame(width: size, height: size)
                 }
                 GridRow {
                     PadButton(symbol: "arrow.left", label: "Move left") { game.translate(-1, 0, 0) }
@@ -408,6 +461,8 @@ private struct RotatePad: View {
                         Text(name)
                             .font(.system(.caption2, design: .rounded, weight: .semibold))
                             .foregroundStyle(Theme.ink.opacity(0.6))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
                     }
                 }
                 GridRow {
@@ -450,15 +505,16 @@ private struct RotateButton: View {
     @State private var held = false
     @State private var holdTask: Task<Void, Never>?
 
-    private static let size: CGFloat = 46
+    @ScaledMetric(relativeTo: .body) private var scaled: CGFloat = PadMetrics.base
+    private var size: CGFloat { PadMetrics.clamp(scaled) }
     /// Finger can drift this far outside the button before the preview cancels.
     private static let slop: CGFloat = 20
 
     private var previewBlocked: Bool { held && inside && game.preview?.isBlocked == true }
 
     var body: some View {
-        RotationGlyph(symbol: positive ? "arrow.counterclockwise" : "arrow.clockwise", axis: axis)
-            .frame(width: Self.size, height: Self.size)
+        RotationGlyph(symbol: positive ? "arrow.counterclockwise" : "arrow.clockwise", axis: axis, size: size)
+            .frame(width: size, height: size)
             .background(background, in: .rect(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.accent, lineWidth: held && inside ? 2 : 0))
             .foregroundStyle(Theme.ink)
@@ -483,7 +539,7 @@ private struct RotateButton: View {
     }
 
     private func changed(_ location: CGPoint) {
-        let zone = CGRect(x: 0, y: 0, width: Self.size, height: Self.size).insetBy(dx: -Self.slop, dy: -Self.slop)
+        let zone = CGRect(x: 0, y: 0, width: size, height: size).insetBy(dx: -Self.slop, dy: -Self.slop)
         let nowInside = zone.contains(location)
         if !pressed {
             pressed = true

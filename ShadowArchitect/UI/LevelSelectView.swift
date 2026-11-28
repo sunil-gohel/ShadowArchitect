@@ -5,7 +5,11 @@ struct LevelSelectView: View {
     @Environment(AppModel.self) private var model
     @Environment(StoreManager.self) private var store
 
-    private let columns = [GridItem(.adaptive(minimum: 64, maximum: 90), spacing: 12)]
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .title2) private var tileWidth: CGFloat = 64
+    private var columns: [GridItem] {
+        [GridItem(.adaptive(minimum: min(tileWidth, 150), maximum: max(90, min(tileWidth, 150) * 1.4)), spacing: 12)]
+    }
 
     var body: some View {
         ScrollView {
@@ -28,7 +32,10 @@ struct LevelSelectView: View {
         let levels = model.levels(inWorld: world.number)
         let earned = levels.compactMap { model.stars[$0.id] }.reduce(0, +)
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
+            let header = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+            header {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("World \(world.number) · \(world.name)")
                         .font(.system(.title3, design: .rounded, weight: .bold))
@@ -36,7 +43,7 @@ struct LevelSelectView: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
-                Spacer()
+                if !typeSize.isAccessibilitySize { Spacer() }
                 Label("\(earned)/\(levels.count * 3)", systemImage: "star.fill")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Theme.ink.opacity(0.6))
@@ -60,6 +67,7 @@ private struct LevelTile: View {
     let stars: Int
     let world: Int
     let action: () -> Void
+    @ScaledMetric(relativeTo: .title2) private var tileHeight: CGFloat = 72
 
     var body: some View {
         Button(action: action) {
@@ -76,7 +84,7 @@ private struct LevelTile: View {
                     Image(systemName: "cart.fill").foregroundStyle(Theme.accent)
                 }
             }
-            .frame(maxWidth: .infinity, minHeight: 72)
+            .frame(maxWidth: .infinity, minHeight: tileHeight)
             .background(state == .unlocked ? Theme.worldColor(world) : Color.white.opacity(0.6),
                         in: .rect(cornerRadius: 16))
             .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.ink.opacity(0.08)))

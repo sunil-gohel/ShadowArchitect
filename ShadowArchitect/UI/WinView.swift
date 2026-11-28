@@ -65,19 +65,9 @@ struct WinView: View {
                         .font(.headline)
                         .multilineTextAlignment(.center)
                 }
-                HStack(spacing: 22) {
-                    Button(action: replay) {
-                        Label("Replay", systemImage: "arrow.counterclockwise")
-                    }
-                    Button(action: watchSolution) {
-                        Label("Solution", systemImage: "play.circle")
-                    }
-                    .accessibilityLabel("Watch a par solution")
-                    Button {
-                        app.path = [.levels]
-                    } label: {
-                        Label("All Levels", systemImage: "square.grid.3x3")
-                    }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 22) { links }
+                    VStack(spacing: 14) { links }
                 }
                 .font(.system(.subheadline, design: .rounded, weight: .semibold))
                 .foregroundStyle(Theme.ink.opacity(0.7))
@@ -91,6 +81,21 @@ struct WinView: View {
         .shadow(color: .black.opacity(0.2), radius: 24, y: 10)
         .padding(24)
         .task { await revealStars() }
+    }
+
+    @ViewBuilder private var links: some View {
+        Button(action: replay) {
+            Label("Replay", systemImage: "arrow.counterclockwise")
+        }
+        Button(action: watchSolution) {
+            Label("Solution", systemImage: "play.circle")
+        }
+        .accessibilityLabel("Watch a par solution")
+        Button {
+            app.path = [.levels]
+        } label: {
+            Label("All Levels", systemImage: "square.grid.3x3")
+        }
     }
 
     /// Lands the earned stars one at a time (all at once with Reduce Motion).
@@ -109,6 +114,7 @@ struct WinView: View {
 private struct UpsellCard: View {
     @Environment(AppModel.self) private var app
     @Environment(StoreManager.self) private var store
+    @ScaledMetric(relativeTo: .headline) private var tile: CGFloat = 40
 
     var body: some View {
         let free = UnlockPolicy.freeLevelCount
@@ -132,7 +138,7 @@ private struct UpsellCard: View {
                     HStack(spacing: 12) {
                         RoundedRectangle(cornerRadius: 10)
                             .fill(Theme.worldColor(world.number))
-                            .frame(width: 40, height: 40)
+                            .frame(width: tile, height: tile)
                             .overlay(
                                 Text("\(world.number)")
                                     .font(.system(.headline, design: .rounded, weight: .bold))
