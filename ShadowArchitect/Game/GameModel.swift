@@ -26,6 +26,12 @@ final class GameModel {
         var isBlocked: Bool { placements == nil }
     }
     private(set) var preview: RotationPreview?
+
+    /// True while (and after) the game plays a solution by itself. Demo solves don't count.
+    private(set) var isDemo = false
+    private(set) var demoFinished = false
+    private(set) var demoLength = 0
+    @ObservationIgnored private var demoTask: Task<Void, Never>?
     /// Bumped whenever `preview` changes, so the 3D scene can resync.
     private(set) var previewRevision = 0
 
@@ -87,6 +93,46 @@ final class GameModel {
         guard let p = preview else { return }
         cancelPreview()
         perform(p.move, sound: .rotate)
+    }
+
+    /// Restarts the level and plays `moves` one by one, selecting each move's piece first.
+    func playDemo(_ moves: [Move]) {
+        demoTask?.cancel()
+        reset()
+        isDemo = true
+        demoFinished = false
+        demoLength = moves.count
+        demoTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(600))
+            for move in moves {
+                guard let self, !Task.isCancelled else { return }
+                if let piece = move.piece, piece != self.selected {
+                    self.select(piece)
+                    try? await Task.sleep(for: .milliseconds(350))
+                    guard !Task.isCancelled else { return }
+                }
+                self.perform(move, sound: Self.sound(for: move))
+                try? await Task.sleep(for: .milliseconds(650))
+            }
+            self?.demoFinished = true
+        }
+    }
+
+    /// Stops a demo and puts the level back to its start for the player.
+    func stopDemo() {
+        demoTask?.cancel()
+        demoTask = nil
+        isDemo = false
+        demoFinished = false
+        reset()
+    }
+
+    private static func sound(for move: Move) -> Feedback.Sound {
+        switch move {
+        case .translate: .move
+        case .rotate: .rotate
+        case .cycleLight: .light
+        }
     }
 
     func cycleLight(_ index: Int) {

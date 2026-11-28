@@ -6,6 +6,7 @@ struct WinView: View {
     let moves: Int
     let stars: Int
     let replay: () -> Void
+    let watchSolution: () -> Void
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shownStars = 0
@@ -49,10 +50,14 @@ struct WinView: View {
                         .font(.headline)
                         .multilineTextAlignment(.center)
                 }
-                HStack(spacing: 28) {
+                HStack(spacing: 22) {
                     Button(action: replay) {
                         Label("Replay", systemImage: "arrow.counterclockwise")
                     }
+                    Button(action: watchSolution) {
+                        Label("Solution", systemImage: "play.circle")
+                    }
+                    .accessibilityLabel("Watch a par solution")
                     Button {
                         app.path = [.levels]
                     } label: {

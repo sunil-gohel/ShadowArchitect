@@ -174,3 +174,19 @@ import Testing
         #expect(UnlockPolicy.state(of: paid, completed: allFree, ordered: levels, purchased: true) == .unlocked)
     }
 }
+
+@Suite struct SolverTests {
+    /// Every bundled level must have a replayable solution no longer than its par.
+    @Test func everyLevelHasAParSolution() throws {
+        for level in try LevelCatalog.loadBundled() {
+            let moves = try #require(Solver.solution(for: level), "no solution for \(level.id)")
+            #expect(moves.count <= level.par, "\(level.id): \(moves.count) moves, par \(level.par)")
+            var state = PuzzleState(level: level)
+            for move in moves {
+                let applied = state.apply(move)
+                #expect(applied, "\(level.id): move \(move) was blocked")
+            }
+            #expect(state.isSolved, "\(level.id): replay did not solve the level")
+        }
+    }
+}

@@ -8,6 +8,8 @@ struct GameView: View {
     @State private var showWin = false
     @State private var hintVisible: Bool
     @State private var confirmRestart = false
+    @State private var findingSolution = false
+    @State private var solutionMissing = false
 
     init(level: Level) {
         self.level = level
@@ -28,7 +30,12 @@ struct GameView: View {
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
                 Spacer()
-                ControlPanel(game: game)
+                if game.isDemo || findingSolution {
+                    DemoBar(game: game, finding: findingSolution)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                } else {
+                    ControlPanel(game: game)
+                }
             }
             .padding(.horizontal, 12)
             .padding(.bottom, 8)
@@ -37,7 +44,7 @@ struct GameView: View {
             if showWin {
                 Color.black.opacity(0.25).ignoresSafeArea()
                 WinView(level: level, moves: game.state.moveCount, stars: game.state.stars,
-                        replay: replay)
+                        replay: replay, watchSolution: watchSolution)
                     .transition(.scale(scale: 0.9).combined(with: .opacity))
             }
         }
@@ -47,7 +54,8 @@ struct GameView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     // Only ask when there is progress to lose.
-                    if game.state.moveCount > 0 && !game.solved { confirmRestart = true } else { replay() }
+                    if game.isDemo { game.stopDemo() }
+                    else if game.state.moveCount > 0 && !game.solved { confirmRestart = true } else { replay() }
                 } label: { Image(systemName: "arrow.counterclockwise") }
                     .accessibilityLabel("Restart level")
             }
@@ -57,8 +65,13 @@ struct GameView: View {
         } message: {
             Text("Your \(game.state.moveCount) moves will be lost.")
         }
+        .alert("No solution available", isPresented: $solutionMissing) {
+            Button("OK") {}
+        } message: {
+            Text("A solution couldn't be worked out for this level.")
+        }
         .onChange(of: game.solved) { _, solved in
-            guard solved else { return }
+            guard solved, !game.isDemo else { return }
             app.recordCompletion(level, stars: game.state.stars)
             Task {
                 try? await Task.sleep(for: .milliseconds(650))
@@ -69,7 +82,25 @@ struct GameView: View {
 
     private func replay() {
         withAnimation { showWin = false }
-        game.reset()
+        if game.isDemo { game.stopDemo() } else { game.reset() }
+    }
+
+    /// Works out a par solution off the main thread, then plays it.
+    private func watchSolution() {
+        withAnimation {
+            showWin = false
+            findingSolution = true
+        }
+        let level = level
+        Task {
+            let moves = await Task.detached(priority: .userInitiated) { Solver.solution(for: level) }.value
+            withAnimation { findingSolution = false }
+            if let moves {
+                withAnimation { game.playDemo(moves) }
+            } else {
+                solutionMissing = true
+            }
+        }
     }
 }
 
@@ -173,6 +204,47 @@ private struct HintBanner: View {
         }
         .padding(12)
         .background(.ultraThinMaterial, in: .rect(cornerRadius: 14))
+    }
+}
+
+// MARK: - Demo
+
+/// Replaces the controls while the game shows a solution.
+private struct DemoBar: View {
+    let game: GameModel
+    let finding: Bool
+
+    var body: some View {
+        HStack(spacing: 12) {
+            if finding {
+                ProgressView()
+                Text("Finding a solution…")
+            } else if game.demoFinished {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(Color(uiColor: Theme.targetMatched))
+                Text("Solved in \(game.demoLength) moves")
+            } else {
+                Image(systemName: "play.circle.fill").foregroundStyle(Theme.accent)
+                Text("Move \(game.state.moveCount) of \(game.demoLength)")
+                    .monospacedDigit()
+            }
+            Spacer(minLength: 0)
+            if !finding {
+                Button {
+                    withAnimation { game.stopDemo() }
+                } label: {
+                    Text(game.demoFinished ? "Try It Yourself" : "Stop")
+                        .padding(.horizontal, 14)
+                        .frame(height: 44)
+                        .background(game.demoFinished ? Theme.accent : .white.opacity(0.85), in: .capsule)
+                        .foregroundStyle(game.demoFinished ? .white : Theme.ink)
+                }
+            }
+        }
+        .font(.system(.subheadline, design: .rounded, weight: .semibold))
+        .foregroundStyle(Theme.ink)
+        .padding(12)
+        .background(.ultraThinMaterial, in: .rect(cornerRadius: 22))
+        .accessibilityElement(children: .contain)
     }
 }
 
