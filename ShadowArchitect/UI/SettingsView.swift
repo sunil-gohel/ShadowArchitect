@@ -8,8 +8,8 @@ struct SettingsView: View {
     @AppStorage(Feedback.hapticsKey) private var haptics = true
     @State private var confirmReset = false
 
-    /// Replace with your hosted privacy policy before submitting (required by App Review).
-    static let privacyPolicyURL = URL(string: "https://example.com/shadow-architect/privacy")!
+    /// Served by GitHub Pages from docs/privacy.html (required by App Review). Keep this page online.
+    static let privacyPolicyURL = URL(string: "https://sunil-gohel.github.io/ShadowArchitect/privacy.html")!
 
     var body: some View {
         NavigationStack {

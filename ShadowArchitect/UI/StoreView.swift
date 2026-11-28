@@ -30,26 +30,29 @@ struct StoreView: View {
                         Label("Full game unlocked", systemImage: "checkmark.circle.fill")
                             .font(.headline)
                             .foregroundStyle(Color(uiColor: Theme.targetMatched))
-                    } else if let product = store.product {
-                        Button {
-                            Task { await store.purchase() }
-                        } label: {
-                            if store.isBusy {
-                                ProgressView().tint(.white)
-                            } else {
-                                Text("Unlock for \(product.displayPrice)")
+                    } else {
+                        VStack(spacing: 8) {
+                            Button {
+                                Task { await store.purchaseOrLoad() }
+                            } label: {
+                                if store.isBusy || store.isLoading {
+                                    ProgressView().tint(.white)
+                                } else if let product = store.product {
+                                    Text("Unlock for \(product.displayPrice)")
+                                } else {
+                                    Text("Unlock Full Game")
+                                }
+                            }
+                            .buttonStyle(PrimaryButtonStyle())
+                            .disabled(store.isBusy || store.isLoading)
+
+                            if store.loadFailed && !store.isLoading {
+                                Text("Price unavailable — check your connection. Tap Unlock to try again.")
+                                    .font(.footnote)
+                                    .foregroundStyle(Theme.ink.opacity(0.6))
+                                    .multilineTextAlignment(.center)
                             }
                         }
-                        .buttonStyle(PrimaryButtonStyle())
-                        .disabled(store.isBusy)
-                    } else if store.loadFailed {
-                        VStack(spacing: 8) {
-                            Text("The App Store is not reachable right now.")
-                                .foregroundStyle(.secondary)
-                            Button("Try Again") { Task { await store.load() } }
-                        }
-                    } else {
-                        ProgressView()
                     }
 
                     Button("Restore Purchases") {
@@ -67,6 +70,7 @@ struct StoreView: View {
                 .frame(maxWidth: .infinity)
             }
             .background(Theme.paper.ignoresSafeArea())
+            .task { if store.product == nil { await store.load() } }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }

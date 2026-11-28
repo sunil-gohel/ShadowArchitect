@@ -7,6 +7,8 @@ struct WinView: View {
     let stars: Int
     let replay: () -> Void
     @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shownStars = 0
 
     var body: some View {
         let next = app.next(after: level)
@@ -14,7 +16,9 @@ struct WinView: View {
             Text("Solved!")
                 .font(.system(.largeTitle, design: .rounded, weight: .bold))
                 .foregroundStyle(Theme.ink)
-            StarsView(count: stars, size: 34)
+            StarsView(count: shownStars, size: 34)
+                .scaleEffect(shownStars == stars ? 1 : 0.94)
+                .accessibilityLabel("\(stars) of 3 stars")
             Text("\(moves) moves · par \(level.par)")
                 .font(.system(.body, design: .rounded))
                 .monospacedDigit()
@@ -30,12 +34,7 @@ struct WinView: View {
                 if let next {
                     switch app.lockState(next) {
                     case .needsPurchase:
-                        Button {
-                            app.showStore = true
-                        } label: {
-                            Label("Unlock More Levels", systemImage: "lock.open.fill")
-                        }
-                        .buttonStyle(PrimaryButtonStyle())
+                        UpsellCard()
                     default:
                         Button {
                             if !app.path.isEmpty { app.path.removeLast() }
@@ -50,12 +49,19 @@ struct WinView: View {
                         .font(.headline)
                         .multilineTextAlignment(.center)
                 }
-                Button("Replay", action: replay)
-                    .buttonStyle(SecondaryButtonStyle())
-                Button("All Levels") {
-                    app.path = [.levels]
+                HStack(spacing: 28) {
+                    Button(action: replay) {
+                        Label("Replay", systemImage: "arrow.counterclockwise")
+                    }
+                    Button {
+                        app.path = [.levels]
+                    } label: {
+                        Label("All Levels", systemImage: "square.grid.3x3")
+                    }
                 }
-                .buttonStyle(SecondaryButtonStyle())
+                .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                .foregroundStyle(Theme.ink.opacity(0.7))
+                .padding(.top, 4)
             }
             .padding(.top, 6)
         }
@@ -64,5 +70,92 @@ struct WinView: View {
         .background(Theme.paper, in: .rect(cornerRadius: 28))
         .shadow(color: .black.opacity(0.2), radius: 24, y: 10)
         .padding(24)
+        .task { await revealStars() }
+    }
+
+    /// Lands the earned stars one at a time (all at once with Reduce Motion).
+    private func revealStars() async {
+        guard !reduceMotion else { shownStars = stars; return }
+        for i in 1...max(stars, 1) where i <= stars {
+            try? await Task.sleep(for: .milliseconds(i == 1 ? 250 : 300))
+            withAnimation(.spring(duration: 0.35, bounce: 0.5)) { shownStars = i }
+            Feedback.shared.play(.select)
+        }
+    }
+}
+
+/// Shown on the win screen once the player reaches the end of the free levels:
+/// previews the locked worlds and lets them buy without leaving the level.
+private struct UpsellCard: View {
+    @Environment(AppModel.self) private var app
+    @Environment(StoreManager.self) private var store
+
+    var body: some View {
+        let free = UnlockPolicy.freeLevelCount
+        let lockedCount = app.levels.count - free
+        let lockedWorlds = LevelCatalog.worlds.filter { world in
+            app.levels(inWorld: world.number).contains { $0.number > free }
+        }
+        VStack(spacing: 12) {
+            VStack(spacing: 4) {
+                Text("\(lockedCount) more puzzles await")
+                    .font(.system(.title3, design: .rounded, weight: .bold))
+                    .foregroundStyle(Theme.ink)
+                Text("You've reached the end of the free levels.")
+                    .font(.system(.subheadline, design: .rounded))
+                    .foregroundStyle(Theme.ink.opacity(0.65))
+            }
+            .multilineTextAlignment(.center)
+
+            VStack(spacing: 10) {
+                ForEach(lockedWorlds) { world in
+                    HStack(spacing: 12) {
+                        RoundedRectangle(cornerRadius: 10)
+                            .fill(Theme.worldColor(world.number))
+                            .frame(width: 40, height: 40)
+                            .overlay(
+                                Text("\(world.number)")
+                                    .font(.system(.headline, design: .rounded, weight: .bold))
+                                    .foregroundStyle(Theme.ink)
+                            )
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(world.name)
+                                .font(.system(.headline, design: .rounded))
+                                .foregroundStyle(Theme.ink)
+                            Text(world.subtitle)
+                                .font(.system(.caption, design: .rounded))
+                                .foregroundStyle(Theme.ink.opacity(0.6))
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .padding(12)
+            .background(.white.opacity(0.6), in: .rect(cornerRadius: 16))
+
+            Button {
+                Task { await store.purchaseOrLoad() }
+            } label: {
+                if store.isBusy || store.isLoading {
+                    ProgressView().tint(.white)
+                } else if let product = store.product {
+                    Text("Unlock for \(product.displayPrice)")
+                } else {
+                    Text("Unlock Full Game")
+                }
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .disabled(store.isBusy || store.isLoading)
+
+            Text("One-time purchase · No ads · No subscription")
+                .font(.system(.caption, design: .rounded))
+                .foregroundStyle(Theme.ink.opacity(0.55))
+        }
+        .alert("Store", isPresented: Binding(get: { store.message != nil }, set: { if !$0 { store.message = nil } })) {
+            Button("OK") { store.message = nil }
+        } message: {
+            Text(store.message ?? "")
+        }
     }
 }

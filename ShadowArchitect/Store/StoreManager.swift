@@ -13,6 +13,7 @@ final class StoreManager {
     private(set) var isPurchased = false
     private(set) var isBusy = false
     private(set) var loadFailed = false
+    private(set) var isLoading = false
     var message: String?
 
     @ObservationIgnored private var updates: Task<Void, Never>?
@@ -26,21 +27,37 @@ final class StoreManager {
         Task { await load() }
     }
 
+    /// Loads the product, retrying twice (after 2 s and 4 s) before reporting failure.
     func load() async {
-        loadFailed = false
-        do {
-            product = try await Product.products(for: [Self.fullGameID]).first
-            loadFailed = product == nil
-            #if DEBUG
-            if product == nil { print("[Store] No product returned for \(Self.fullGameID). Check the StoreKit config in the scheme or App Store Connect.") }
-            #endif
-        } catch {
-            loadFailed = true
-            #if DEBUG
-            print("[Store] Product load failed: \(error)")
-            #endif
+        guard !isLoading else { return }
+        isLoading = true
+        defer { isLoading = false }
+        for attempt in 0..<3 {
+            do {
+                product = try await Product.products(for: [Self.fullGameID]).first
+                #if DEBUG
+                if product == nil { print("[Store] No product returned for \(Self.fullGameID). Check the StoreKit config in the scheme or App Store Connect.") }
+                #endif
+            } catch {
+                #if DEBUG
+                print("[Store] Product load failed: \(error)")
+                #endif
+            }
+            if product != nil || attempt == 2 { break }
+            try? await Task.sleep(for: .seconds(2 << attempt))
         }
+        loadFailed = product == nil
         await refreshEntitlements()
+    }
+
+    /// Buys the full game, loading the product first if it is not available yet.
+    func purchaseOrLoad() async {
+        if product == nil { await load() }
+        if product != nil {
+            await purchase()
+        } else {
+            message = "The App Store isn't available right now. Check your connection and try again."
+        }
     }
 
     func refreshEntitlements() async {

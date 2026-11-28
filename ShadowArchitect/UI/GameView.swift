@@ -7,6 +7,7 @@ struct GameView: View {
     @State private var game: GameModel
     @State private var showWin = false
     @State private var hintVisible: Bool
+    @State private var confirmRestart = false
 
     init(level: Level) {
         self.level = level
@@ -42,13 +43,18 @@ struct GameView: View {
         .navigationTitle("\(level.world)-\(level.index) · \(level.name)")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                Button { game.undo() } label: { Image(systemName: "arrow.uturn.backward") }
-                    .disabled(!game.state.canUndo || game.solved)
-                    .accessibilityLabel("Undo")
-                Button { replay() } label: { Image(systemName: "arrow.counterclockwise") }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    // Only ask when there is progress to lose.
+                    if game.state.moveCount > 0 && !game.solved { confirmRestart = true } else { replay() }
+                } label: { Image(systemName: "arrow.counterclockwise") }
                     .accessibilityLabel("Restart level")
             }
+        }
+        .confirmationDialog("Restart this level?", isPresented: $confirmRestart, titleVisibility: .visible) {
+            Button("Restart", role: .destructive) { replay() }
+        } message: {
+            Text("Your \(game.state.moveCount) moves will be lost.")
         }
         .onChange(of: game.solved) { _, solved in
             guard solved else { return }
@@ -157,8 +163,7 @@ private struct ControlPanel: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            if game.pieceCount > 1 || game.level.lights.contains(where: \.isAdjustable) {
-                HStack(spacing: 8) {
+            HStack(spacing: 8) {
                     if game.pieceCount > 1 {
                         ForEach(0..<game.pieceCount, id: \.self) { i in
                             Button { game.select(i) } label: {
@@ -188,7 +193,17 @@ private struct ControlPanel: View {
                             .accessibilityLabel("Change light angle")
                         }
                     }
-                }
+                    Button { game.undo() } label: {
+                        Label("Undo", systemImage: "arrow.uturn.backward")
+                            .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                            .padding(.horizontal, 14)
+                            .frame(height: 44)
+                            .background(.white.opacity(0.85), in: .capsule)
+                    }
+                    .foregroundStyle(Theme.ink)
+                    .disabled(!game.state.canUndo)
+                    .opacity(game.state.canUndo ? 1 : 0.45)
+                    .buttonRepeatBehavior(.enabled)
             }
 
             HStack(alignment: .center, spacing: 12) {
@@ -212,6 +227,8 @@ private struct PadButton: View {
     let symbol: String
     let label: String
     var text: String?
+    var axis: ShadowCore.Axis?
+    var hint: String?
     let action: () -> Void
 
     var body: some View {
@@ -219,6 +236,8 @@ private struct PadButton: View {
             Group {
                 if let text {
                     Text(text).font(.system(.caption, design: .rounded, weight: .bold))
+                } else if let axis {
+                    RotationGlyph(symbol: symbol, axis: axis)
                 } else {
                     Image(systemName: symbol).font(.system(size: 18, weight: .semibold))
                 }
@@ -229,6 +248,31 @@ private struct PadButton: View {
         }
         .buttonRepeatBehavior(.enabled)
         .accessibilityLabel(label)
+        .accessibilityHint(hint ?? "")
+    }
+}
+
+/// A rotation arrow drawn around its axis, as seen from the front:
+/// Tip turns around a left–right axis, Spin around a vertical axis, Roll around the axis pointing at you.
+private struct RotationGlyph: View {
+    let symbol: String
+    let axis: ShadowCore.Axis
+
+    var body: some View {
+        ZStack {
+            switch axis {
+            case .x:
+                Capsule().fill(Theme.accent).frame(width: 30, height: 2.5)
+            case .y:
+                Capsule().fill(Theme.accent).frame(width: 2.5, height: 30)
+            case .z:
+                Circle().fill(Theme.accent).frame(width: 6, height: 6)
+            }
+            Image(systemName: symbol)
+                .font(.system(size: 20, weight: .semibold))
+                .scaleEffect(x: axis == .x ? 0.5 : 1, y: axis == .y ? 0.5 : 1)
+        }
+        .frame(width: 30, height: 30)
     }
 }
 
@@ -273,14 +317,20 @@ private struct RotatePad: View {
                 }
             }
             GridRow {
-                PadButton(symbol: "arrow.counterclockwise", label: "Tip backward") { game.rotate(.x, positive: true) }
-                PadButton(symbol: "arrow.counterclockwise", label: "Spin left") { game.rotate(.y, positive: true) }
-                PadButton(symbol: "arrow.counterclockwise", label: "Roll left") { game.rotate(.z, positive: true) }
+                PadButton(symbol: "arrow.counterclockwise", label: "Tip backward", axis: .x,
+                          hint: "Turns the piece around its left-right axis") { game.rotate(.x, positive: true) }
+                PadButton(symbol: "arrow.counterclockwise", label: "Spin left", axis: .y,
+                          hint: "Turns the piece around its vertical axis") { game.rotate(.y, positive: true) }
+                PadButton(symbol: "arrow.counterclockwise", label: "Roll left", axis: .z,
+                          hint: "Turns the piece around the axis facing the wall") { game.rotate(.z, positive: true) }
             }
             GridRow {
-                PadButton(symbol: "arrow.clockwise", label: "Tip forward") { game.rotate(.x, positive: false) }
-                PadButton(symbol: "arrow.clockwise", label: "Spin right") { game.rotate(.y, positive: false) }
-                PadButton(symbol: "arrow.clockwise", label: "Roll right") { game.rotate(.z, positive: false) }
+                PadButton(symbol: "arrow.clockwise", label: "Tip forward", axis: .x,
+                          hint: "Turns the piece around its left-right axis") { game.rotate(.x, positive: false) }
+                PadButton(symbol: "arrow.clockwise", label: "Spin right", axis: .y,
+                          hint: "Turns the piece around its vertical axis") { game.rotate(.y, positive: false) }
+                PadButton(symbol: "arrow.clockwise", label: "Roll right", axis: .z,
+                          hint: "Turns the piece around the axis facing the wall") { game.rotate(.z, positive: false) }
             }
         }
     }
