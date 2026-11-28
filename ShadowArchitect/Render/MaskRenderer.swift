@@ -43,8 +43,8 @@ enum MaskRenderer {
 
         let targetColor = matched ? Theme.targetMatched : Theme.target
 
-        // Target interior tint.
-        ctx.setFillColor(targetColor.withAlphaComponent(0.14).cgColor)
+        // Target interior tint (stronger once matched).
+        ctx.setFillColor(targetColor.withAlphaComponent(matched ? 0.26 : 0.14).cgColor)
         for j in j0...j1 { for i in i0...i1 where target[i, j] { ctx.fill(rect(i, j)) } }
 
         // Live shadow.
@@ -60,9 +60,18 @@ enum MaskRenderer {
         }
 
         // Target outline: an edge wherever a filled sample meets an empty one.
+        // Not color alone (red/green is hard for color-blind players): dashed and thin while
+        // unmatched, solid and thick once matched.
         ctx.setStrokeColor(targetColor.cgColor)
-        ctx.setLineWidth(max(2, p * 0.45))
-        ctx.setLineCap(.square)
+        if matched {
+            ctx.setLineWidth(max(3, p * 0.8))
+            ctx.setLineCap(.square)
+        } else {
+            ctx.setLineWidth(max(2, p * 0.45))
+            ctx.setLineCap(.butt)
+            // Each edge is one cell long, so every edge shows the same dash.
+            ctx.setLineDash(phase: p * 0.8, lengths: [p * 0.6, p * 0.4])
+        }
         func filled(_ i: Int, _ j: Int) -> Bool {
             i >= 0 && j >= 0 && i < target.width && j < target.height && target[i, j]
         }

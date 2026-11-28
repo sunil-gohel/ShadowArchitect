@@ -177,6 +177,15 @@ private struct StatusBar: View {
                         .frame(width: thumb, height: thumb)
                         .clipShape(.rect(cornerRadius: 10))
                         .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.ink.opacity(0.1)))
+                        .overlay(alignment: .bottomTrailing) {
+                            if matched {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .font(.system(size: thumb * 0.3, weight: .bold))
+                                    .symbolRenderingMode(.palette)
+                                    .foregroundStyle(.white, Color(uiColor: Theme.targetMatched))
+                                    .offset(x: thumb * 0.08, y: thumb * 0.08)
+                            }
+                        }
                         .accessibilityHidden(true)
                         .tutorialAnchor(.target, isActive: k == 0)
                 }
