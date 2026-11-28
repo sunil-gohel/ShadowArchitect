@@ -17,7 +17,8 @@ struct GameView: View {
 
     var body: some View {
         ZStack {
-            GameSceneView(model: game, revision: game.revision, blockedRevision: game.blockedRevision)
+            GameSceneView(model: game, revision: game.revision, blockedRevision: game.blockedRevision,
+                          previewRevision: game.previewRevision)
                 .ignoresSafeArea()
 
             VStack(spacing: 10) {
@@ -81,7 +82,8 @@ private struct StatusBar: View {
         HStack(spacing: 12) {
             ForEach(Array(game.targets.enumerated()), id: \.offset) { k, target in
                 let matched = game.scores[k] >= MatchEvaluator.solvedThreshold
-                if let img = MaskRenderer.image(current: game.masks[k], target: target, matched: matched,
+                if let img = MaskRenderer.image(current: game.masks[k], ghost: game.preview?.masks?[k],
+                                                target: target, matched: matched,
                                                 mirrored: game.level.lights[k].wall == .left, pixelsPerSample: 4,
                                                 background: Theme.wall, crop: true) {
                     Image(decorative: img, scale: 1)
@@ -95,10 +97,9 @@ private struct StatusBar: View {
                 }
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(Int((game.matchScore * 100).rounded()))% match")
+                matchText
                     .font(.system(.headline, design: .rounded))
                     .monospacedDigit()
-                    .foregroundStyle(game.solved ? Color(uiColor: Theme.targetMatched) : Theme.ink)
                 Text("Moves \(game.state.moveCount) · Par \(game.level.par)")
                     .font(.system(.caption, design: .rounded))
                     .monospacedDigit()
@@ -112,6 +113,25 @@ private struct StatusBar: View {
         .background(.ultraThinMaterial, in: .rect(cornerRadius: 18))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Shadow \(Int((game.matchScore * 100).rounded())) percent matched, \(game.state.moveCount) moves, par \(game.level.par)")
+    }
+}
+
+extension StatusBar {
+    /// "62% match", or while previewing a rotation "62% → 81%" / "Can't turn here".
+    @ViewBuilder fileprivate var matchText: some View {
+        let now = Int((game.matchScore * 100).rounded())
+        if let preview = game.preview {
+            if let score = preview.score {
+                let next = Int((score * 100).rounded())
+                Text("\(now)% → \(next)%")
+                    .foregroundStyle(next > now ? Color(uiColor: Theme.targetMatched) : next < now ? Color(uiColor: Theme.target) : Theme.ink)
+            } else {
+                Text("Can't turn here").foregroundStyle(Color(uiColor: Theme.target))
+            }
+        } else {
+            Text("\(now)% match")
+                .foregroundStyle(game.solved ? Color(uiColor: Theme.targetMatched) : Theme.ink)
+        }
     }
 }
 
@@ -305,33 +325,132 @@ private struct MovePad: View {
 
 private struct RotatePad: View {
     let game: GameModel
+    @AppStorage("tips.rotatePreviewUsed") private var previewUsed = false
 
     var body: some View {
         // Tip = around the left-right axis, Spin = around the vertical axis, Roll = around the axis facing the wall.
-        Grid(horizontalSpacing: 4, verticalSpacing: 4) {
-            GridRow {
-                ForEach(["Tip", "Spin", "Roll"], id: \.self) { name in
-                    Text(name)
-                        .font(.system(.caption2, design: .rounded, weight: .semibold))
-                        .foregroundStyle(Theme.ink.opacity(0.6))
+        VStack(spacing: 4) {
+            Grid(horizontalSpacing: 4, verticalSpacing: 4) {
+                GridRow {
+                    ForEach(["Tip", "Spin", "Roll"], id: \.self) { name in
+                        Text(name)
+                            .font(.system(.caption2, design: .rounded, weight: .semibold))
+                            .foregroundStyle(Theme.ink.opacity(0.6))
+                    }
+                }
+                GridRow {
+                    RotateButton(game: game, axis: .x, positive: true, label: "Tip backward", hint: Self.tipHint) { previewUsed = true }
+                    RotateButton(game: game, axis: .y, positive: true, label: "Spin left", hint: Self.spinHint) { previewUsed = true }
+                    RotateButton(game: game, axis: .z, positive: true, label: "Roll left", hint: Self.rollHint) { previewUsed = true }
+                }
+                GridRow {
+                    RotateButton(game: game, axis: .x, positive: false, label: "Tip forward", hint: Self.tipHint) { previewUsed = true }
+                    RotateButton(game: game, axis: .y, positive: false, label: "Spin right", hint: Self.spinHint) { previewUsed = true }
+                    RotateButton(game: game, axis: .z, positive: false, label: "Roll right", hint: Self.rollHint) { previewUsed = true }
                 }
             }
-            GridRow {
-                PadButton(symbol: "arrow.counterclockwise", label: "Tip backward", axis: .x,
-                          hint: "Turns the piece around its left-right axis") { game.rotate(.x, positive: true) }
-                PadButton(symbol: "arrow.counterclockwise", label: "Spin left", axis: .y,
-                          hint: "Turns the piece around its vertical axis") { game.rotate(.y, positive: true) }
-                PadButton(symbol: "arrow.counterclockwise", label: "Roll left", axis: .z,
-                          hint: "Turns the piece around the axis facing the wall") { game.rotate(.z, positive: true) }
+            if !previewUsed {
+                Text("Hold to preview")
+                    .font(.system(.caption2, design: .rounded, weight: .semibold))
+                    .foregroundStyle(Theme.accent)
+                    .accessibilityHidden(true)
             }
-            GridRow {
-                PadButton(symbol: "arrow.clockwise", label: "Tip forward", axis: .x,
-                          hint: "Turns the piece around its left-right axis") { game.rotate(.x, positive: false) }
-                PadButton(symbol: "arrow.clockwise", label: "Spin right", axis: .y,
-                          hint: "Turns the piece around its vertical axis") { game.rotate(.y, positive: false) }
-                PadButton(symbol: "arrow.clockwise", label: "Roll right", axis: .z,
-                          hint: "Turns the piece around the axis facing the wall") { game.rotate(.z, positive: false) }
+        }
+    }
+
+    private static let tipHint = "Turns the piece around its left-right axis"
+    private static let spinHint = "Turns the piece around its vertical axis"
+    private static let rollHint = "Turns the piece around the axis facing the wall"
+}
+
+/// Tap to rotate right away. Press and hold to preview the result as a ghost piece and shadow:
+/// release to apply, or slide off the button to cancel.
+private struct RotateButton: View {
+    let game: GameModel
+    let axis: ShadowCore.Axis
+    let positive: Bool
+    let label: String
+    let hint: String
+    let onPreviewed: () -> Void
+
+    @State private var pressed = false
+    @State private var inside = true
+    @State private var held = false
+    @State private var holdTask: Task<Void, Never>?
+
+    private static let size: CGFloat = 46
+    /// Finger can drift this far outside the button before the preview cancels.
+    private static let slop: CGFloat = 20
+
+    private var previewBlocked: Bool { held && inside && game.preview?.isBlocked == true }
+
+    var body: some View {
+        RotationGlyph(symbol: positive ? "arrow.counterclockwise" : "arrow.clockwise", axis: axis)
+            .frame(width: Self.size, height: Self.size)
+            .background(background, in: .rect(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.accent, lineWidth: held && inside ? 2 : 0))
+            .foregroundStyle(Theme.ink)
+            .scaleEffect(pressed && inside ? 0.93 : 1)
+            .animation(.easeOut(duration: 0.12), value: pressed && inside)
+            .contentShape(.rect)
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in changed(value.location) }
+                    .onEnded { _ in ended() }
+            )
+            .accessibilityElement()
+            .accessibilityLabel(label)
+            .accessibilityHint(hint)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { game.rotate(axis, positive: positive) }
+    }
+
+    private var background: Color {
+        if previewBlocked { return Color(uiColor: Theme.target).opacity(0.25) }
+        return .white.opacity(pressed && inside ? 0.65 : 0.85)
+    }
+
+    private func changed(_ location: CGPoint) {
+        let zone = CGRect(x: 0, y: 0, width: Self.size, height: Self.size).insetBy(dx: -Self.slop, dy: -Self.slop)
+        let nowInside = zone.contains(location)
+        if !pressed {
+            pressed = true
+            inside = true
+            holdTask = Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(280))
+                guard !Task.isCancelled, pressed, inside else { return }
+                held = true
+                game.beginPreview(axis, positive: positive)
+                onPreviewed()
             }
+            return
+        }
+        guard nowInside != inside else { return }
+        inside = nowInside
+        if !held { return }
+        if nowInside {
+            game.beginPreview(axis, positive: positive)
+        } else {
+            game.cancelPreview()
+        }
+    }
+
+    private func ended() {
+        holdTask?.cancel()
+        holdTask = nil
+        defer {
+            pressed = false
+            inside = true
+            held = false
+        }
+        guard inside else {
+            game.cancelPreview()
+            return
+        }
+        if held {
+            game.commitPreview()
+        } else {
+            game.rotate(axis, positive: positive)
         }
     }
 }

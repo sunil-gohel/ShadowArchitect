@@ -5,12 +5,13 @@ import UIKit
 /// Draws shadow masks into images: the live shadow as a soft dark fill and the
 /// target as an outlined silhouette. Exactly the masks the game scores against.
 enum MaskRenderer {
-    static func image(current: ShadowMask?, target: ShadowMask, matched: Bool, mirrored: Bool,
+    /// `ghost` is a previewed shadow: drawn in the accent color while the live shadow fades back.
+    static func image(current: ShadowMask?, ghost: ShadowMask? = nil, target: ShadowMask, matched: Bool, mirrored: Bool,
                       pixelsPerSample: Int = 8, background: UIColor? = nil, crop: Bool = false) -> CGImage? {
         // Optional crop to the union of both silhouettes (for small HUD previews).
         var i0 = 0, j0 = 0, i1 = target.width - 1, j1 = target.height - 1
         if crop {
-            let bounds = [target.filledBounds, current?.filledBounds].compactMap { $0 }
+            let bounds = [target.filledBounds, current?.filledBounds, ghost?.filledBounds].compactMap { $0 }
             guard !bounds.isEmpty else { return nil }
             let pad = target.resolution / 2
             i0 = max(0, bounds.map(\.minI).min()! - pad)
@@ -48,8 +49,14 @@ enum MaskRenderer {
 
         // Live shadow.
         if let current {
-            ctx.setFillColor(UIColor(red: 0.12, green: 0.10, blue: 0.18, alpha: 0.62).cgColor)
+            ctx.setFillColor(UIColor(red: 0.12, green: 0.10, blue: 0.18, alpha: ghost == nil ? 0.62 : 0.2).cgColor)
             for j in j0...j1 { for i in i0...i1 where current[i, j] { ctx.fill(rect(i, j)) } }
+        }
+
+        // Previewed shadow.
+        if let ghost {
+            ctx.setFillColor(UIColor(Theme.accent).withAlphaComponent(0.6).cgColor)
+            for j in j0...j1 { for i in i0...i1 where ghost[i, j] { ctx.fill(rect(i, j)) } }
         }
 
         // Target outline: an edge wherever a filled sample meets an empty one.

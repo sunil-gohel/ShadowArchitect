@@ -16,6 +16,19 @@ final class GameModel {
     /// Bumped on blocked moves, so the scene can shake the piece.
     private(set) var blockedRevision = 0
 
+    /// What a held rotate button would do, shown as a ghost piece and ghost shadow until released.
+    struct RotationPreview {
+        let move: Move
+        /// Nil when the rotation is blocked (piece would leave the board or overlap another piece).
+        let placements: [Placement]?
+        let masks: [ShadowMask]?
+        let score: Double?
+        var isBlocked: Bool { placements == nil }
+    }
+    private(set) var preview: RotationPreview?
+    /// Bumped whenever `preview` changes, so the 3D scene can resync.
+    private(set) var previewRevision = 0
+
     var level: Level { state.level }
     var targets: [ShadowMask] { state.targets }
     var pieceCount: Int { level.shapes.count }
@@ -46,6 +59,33 @@ final class GameModel {
 
     func rotate(_ axis: Axis, positive: Bool) {
         perform(.rotate(piece: selected, axis: axis, positive: positive), sound: .rotate)
+    }
+
+    func beginPreview(_ axis: Axis, positive: Bool) {
+        guard !solved else { return }
+        let move = Move.rotate(piece: selected, axis: axis, positive: positive)
+        if let r = state.result(of: move), r.placements != state.placements {
+            let masks = PuzzleState.masks(level: level, placements: r.placements, lightPresets: r.lightPresets)
+            let score = zip(masks, state.targets).map { MatchEvaluator.iou($0, $1) }.min() ?? 0
+            preview = RotationPreview(move: move, placements: r.placements, masks: masks, score: score)
+        } else {
+            preview = RotationPreview(move: move, placements: nil, masks: nil, score: nil)
+        }
+        previewRevision += 1
+        Feedback.shared.play(.select)
+    }
+
+    func cancelPreview() {
+        guard preview != nil else { return }
+        preview = nil
+        previewRevision += 1
+    }
+
+    /// Applies the previewed rotation (or shakes the piece if it is blocked).
+    func commitPreview() {
+        guard let p = preview else { return }
+        cancelPreview()
+        perform(p.move, sound: .rotate)
     }
 
     func cycleLight(_ index: Int) {
@@ -82,6 +122,7 @@ final class GameModel {
     }
 
     private func refresh() {
+        cancelPreview()
         masks = state.currentMasks()
         scores = zip(masks, state.targets).map { MatchEvaluator.iou($0, $1) }
         revision += 1

@@ -14,6 +14,8 @@ final class SceneController: NSObject {
     private let root = AnchorEntity(world: .zero)
     private let camera = PerspectiveCamera()
     private var pieces: [Entity] = []
+    /// See-through copies of each piece, shown at the previewed rotation.
+    private var ghosts: [Entity] = []
     private var cubeMaterials: [(selected: SimpleMaterial, idle: SimpleMaterial)] = []
     private var overlays: [ModelEntity] = []
     private var keyLight = DirectionalLight()
@@ -21,6 +23,7 @@ final class SceneController: NSObject {
     private var lastRevision = -1
     private var lastBlocked = 0
     private var lastSelected = -1
+    private var lastPreview = 0
 
     // Orbit camera state (radians).
     private var yaw: Float
@@ -125,6 +128,21 @@ final class SceneController: NSObject {
             }
             root.addChild(piece)
             pieces.append(piece)
+
+            // Ghost: no collision shapes, so taps still select the real piece.
+            var ghostMaterial = PhysicallyBasedMaterial()
+            ghostMaterial.baseColor = .init(tint: color)
+            ghostMaterial.roughness = 0.4
+            ghostMaterial.blending = .transparent(opacity: .init(floatLiteral: 0.38))
+            let ghost = Entity()
+            for c in shape.cells {
+                let cube = ModelEntity(mesh: cubeMesh, materials: [ghostMaterial])
+                cube.position = SIMD3(Float(c.x) + 0.5, Float(c.y) + 0.5, Float(c.z) + 0.5)
+                ghost.addChild(cube)
+            }
+            ghost.isEnabled = false
+            root.addChild(ghost)
+            ghosts.append(ghost)
         }
 
         // Lighting: a key light from the camera side and a soft fill so faces read clearly.
@@ -228,6 +246,12 @@ final class SceneController: NSObject {
             updateOverlays(model)
         }
 
+        if model.previewRevision != lastPreview {
+            lastPreview = model.previewRevision
+            updateGhosts(model)
+            updateOverlays(model)
+        }
+
         if model.blockedRevision != lastBlocked {
             lastBlocked = model.blockedRevision
             shake(pieces[model.selected])
@@ -241,11 +265,23 @@ final class SceneController: NSObject {
         return Transform(scale: .one, rotation: simd_quatf(rot), translation: SIMD3(Float(t.x), Float(t.y), Float(t.z)))
     }
 
+    private func updateGhosts(_ model: GameModel) {
+        for (i, ghost) in ghosts.enumerated() {
+            if let placements = model.preview?.placements, i == model.selected {
+                ghost.transform = transform(for: placements[i], shape: level.shapes[i])
+                ghost.isEnabled = true
+            } else {
+                ghost.isEnabled = false
+            }
+        }
+    }
+
     private func updateOverlays(_ model: GameModel) {
         let matched = model.scores.map { $0 >= MatchEvaluator.solvedThreshold }
         for (k, overlay) in overlays.enumerated() {
             let light = level.lights[k]
-            guard let image = MaskRenderer.image(current: model.masks[k], target: model.targets[k],
+            guard let image = MaskRenderer.image(current: model.masks[k], ghost: model.preview?.masks?[k],
+                                                 target: model.targets[k],
                                                  matched: matched[k], mirrored: light.wall == .left),
                   let texture = try? TextureResource(image: image, options: .init(semantic: .color))
             else { continue }
@@ -282,6 +318,7 @@ struct GameSceneView: UIViewRepresentable {
     /// Passed explicitly so SwiftUI re-runs `updateUIView` on every game change.
     let revision: Int
     let blockedRevision: Int
+    let previewRevision: Int
 
     func makeCoordinator() -> SceneController {
         SceneController(level: model.level)
