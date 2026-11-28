@@ -56,7 +56,18 @@ struct HomeView: View {
                                                 .labelStyle(.titleAndIcon)
                                                 .foregroundStyle(Theme.accentText)
                                                 .monospacedDigit()
+                                            if model.streakInfo.protectionReady {
+                                                Image(systemName: "shield.fill")
+                                                    .font(.caption)
+                                                    .foregroundStyle(Theme.secondaryText)
+                                                    .accessibilityLabel("streak protected")
+                                            }
                                         }
+                                    }
+                                    if model.streakNeedsToday {
+                                        Text("Streak saved yesterday · play today to keep it")
+                                            .font(.system(.caption, design: .rounded, weight: .medium))
+                                            .foregroundStyle(Theme.accentText)
                                     }
                                     if solved {
                                         Text("Done · next in \(countdown)")

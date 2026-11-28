@@ -27,6 +27,10 @@ final class SceneController: NSObject {
     private var backWall: ModelEntity?
     private var leftWall: ModelEntity?
     private weak var lastModel: GameModel?
+
+    /// For each adjustable light: a sun and a few light rays showing where the light comes from.
+    private var sunRigs: [Int: (sun: ModelEntity, rays: [ModelEntity])] = [:]
+    private var lastPresets: [Int] = []
     private var keyLight = DirectionalLight()
 
     private var lastRevision = -1
@@ -48,6 +52,10 @@ final class SceneController: NSObject {
     var onSelectPiece: ((Int) -> Void)?
     /// Called with a one-cell step when the player drags a piece.
     var onDragStep: ((Int3) -> Void)?
+    /// Called when a two-finger twist should roll the selected piece (true = counterclockwise, "Roll left").
+    var onTwistRoll: ((Bool) -> Void)?
+    /// Twist angle already turned into rolls during the current gesture.
+    private var twistConsumed: CGFloat = 0
 
     // Drag-to-move state.
     private struct Drag {
@@ -132,6 +140,8 @@ final class SceneController: NSObject {
             leftWall = left
         }
 
+        buildSunRigs()
+
         // Shadow + target overlays, one per light, in the exact sampled region of its wall.
         for light in level.lights {
             let mask = ShadowProjector.emptyMask(board: level.board, wall: light.wall)
@@ -199,6 +209,64 @@ final class SceneController: NSObject {
 
         root.addChild(camera)
         updateCamera()
+    }
+
+    // MARK: - Sun and light rays
+
+    private func buildSunRigs() {
+        var rayMaterial = UnlitMaterial(color: UIColor(red: 1.0, green: 0.85, blue: 0.35, alpha: 1))
+        rayMaterial.blending = .transparent(opacity: .init(floatLiteral: 0.32))
+        let sunMaterial = UnlitMaterial(color: UIColor(red: 1.0, green: 0.80, blue: 0.22, alpha: 1))
+        for (k, light) in level.lights.enumerated() where light.isAdjustable {
+            let sun = ModelEntity(mesh: .generateSphere(radius: 0.38), materials: [sunMaterial])
+            let rays = (0..<3).map { _ in
+                ModelEntity(mesh: .generateBox(width: 0.07, height: 0.07, depth: 1), materials: [rayMaterial])
+            }
+            root.addChild(sun)
+            rays.forEach { root.addChild($0) }
+            sunRigs[k] = (sun, rays)
+            layoutSunRig(k, preset: light.start, animated: false)
+        }
+    }
+
+    /// Places light `k`'s sun up-stream of the board and stretches its rays from the sun to the wall.
+    private func layoutSunRig(_ k: Int, preset: Int, animated: Bool) {
+        guard let rig = sunRigs[k] else { return }
+        let light = level.lights[k]
+        let v = light.presets[preset]
+        let d = simd_normalize(SIMD3(Float(v.x), Float(v.y), Float(v.z))) // direction the light travels
+        let s = size
+
+        // Ray start points spread across the top half of the board, on the side facing away from the wall.
+        let starts: [SIMD3<Float>]
+        switch light.wall {
+        case .back:
+            starts = [0.2, 0.5, 0.8].map { SIMD3(s.x * $0, s.y * 0.8, s.z + 1.6) }
+        case .left:
+            starts = [0.2, 0.5, 0.8].map { SIMD3(s.x + 1.6, s.y * 0.8, s.z * $0) }
+        }
+        func wallHit(_ p: SIMD3<Float>) -> SIMD3<Float> {
+            let t: Float = light.wall == .back ? -p.z / d.z : -p.x / d.x
+            return p + d * max(t, 0)
+        }
+        let align = simd_quatf(from: SIMD3(0, 0, 1), to: d)
+
+        var targets: [(ModelEntity, Transform)] = []
+        for (ray, start) in zip(rig.rays, starts) {
+            let end = wallHit(start)
+            let length = simd_length(end - start)
+            targets.append((ray, Transform(scale: SIMD3(1, 1, length), rotation: align, translation: (start + end) / 2)))
+        }
+        let middle = starts[1]
+        targets.append((rig.sun, Transform(scale: .one, rotation: simd_quatf(), translation: middle - d * 1.2)))
+
+        for (entity, t) in targets {
+            if animated && !UIAccessibility.isReduceMotionEnabled {
+                entity.move(to: t, relativeTo: root, duration: 0.3, timingFunction: .easeInOut)
+            } else {
+                entity.transform = t
+            }
+        }
     }
 
     // MARK: - Appearance
@@ -291,7 +359,13 @@ final class SceneController: NSObject {
         let pan = UIPanGestureRecognizer(target: self, action: #selector(handlePan(_:)))
         pan.maximumNumberOfTouches = 1
         arView.addGestureRecognizer(pan)
-        arView.addGestureRecognizer(UIPinchGestureRecognizer(target: self, action: #selector(handlePinch(_:))))
+        let pinch = UIPinchGestureRecognizer(target: self, action: #selector(handlePinch(_:)))
+        let twist = UIRotationGestureRecognizer(target: self, action: #selector(handleTwist(_:)))
+        // Pinch (zoom) and twist (roll) can happen in the same two-finger gesture.
+        pinch.delegate = self
+        twist.delegate = self
+        arView.addGestureRecognizer(pinch)
+        arView.addGestureRecognizer(twist)
     }
 
     @objc private func handleTap(_ g: UITapGestureRecognizer) {
@@ -383,6 +457,29 @@ final class SceneController: NSObject {
         }
     }
 
+    /// Each quarter turn of two-finger twist rolls the selected piece a quarter turn the same way.
+    /// A roll fires at 54° past the last one (not 45°), so a finger resting near the threshold
+    /// can't flip the piece back and forth.
+    @objc private func handleTwist(_ g: UIRotationGestureRecognizer) {
+        switch g.state {
+        case .began:
+            twistConsumed = 0
+        case .changed:
+            guard canDrag else { return }
+            let quarter = CGFloat.pi / 2, trigger = CGFloat.pi * 0.3
+            while g.rotation - twistConsumed >= trigger {
+                twistConsumed += quarter
+                onTwistRoll?(false) // clockwise on screen = "Roll right"
+            }
+            while g.rotation - twistConsumed <= -trigger {
+                twistConsumed -= quarter
+                onTwistRoll?(true)  // counterclockwise = "Roll left"
+            }
+        default:
+            twistConsumed = 0
+        }
+    }
+
     @objc private func handlePinch(_ g: UIPinchGestureRecognizer) {
         switch g.state {
         case .began: pinchStart = zoom
@@ -423,6 +520,11 @@ final class SceneController: NSObject {
             }
             updateFootprint(model)
             updateOverlays(model)
+            if state.lightPresets != lastPresets {
+                let animated = !lastPresets.isEmpty
+                for k in sunRigs.keys { layoutSunRig(k, preset: state.lightPresets[k], animated: animated) }
+                lastPresets = state.lightPresets
+            }
         }
 
         if model.previewRevision != lastPreview {
@@ -537,6 +639,7 @@ struct GameSceneView: UIViewRepresentable {
         let c = context.coordinator
         c.onSelectPiece = { [model] i in model.select(i) }
         c.onDragStep = { [model] step in model.translate(step.x, step.y, step.z) }
+        c.onTwistRoll = { [model] left in model.rotate(.z, positive: left) }
         c.onCameraMovedChange = { [model] moved in
             // Deferred: this can fire while SwiftUI is updating the view.
             Task { @MainActor in if model.cameraMoved != moved { model.cameraMoved = moved } }
@@ -562,5 +665,13 @@ extension UIColor {
         var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         getHue(&h, saturation: &s, brightness: &b, alpha: &a)
         return UIColor(hue: h, saturation: s * (1 - amount), brightness: min(1, b * 0.95 + 0.05), alpha: a)
+    }
+}
+
+extension SceneController: UIGestureRecognizerDelegate {
+    func gestureRecognizer(_ g: UIGestureRecognizer,
+                           shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+        (g is UIPinchGestureRecognizer && other is UIRotationGestureRecognizer)
+            || (g is UIRotationGestureRecognizer && other is UIPinchGestureRecognizer)
     }
 }

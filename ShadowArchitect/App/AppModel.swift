@@ -60,18 +60,17 @@ final class AppModel {
     var dailySolvedToday: Bool { dailyCompleted.contains(todayKey) }
 
     /// Consecutive days solved, counting back from today (or from yesterday if today is still open).
-    var dailyStreak: Int {
-        let cal = Calendar.current
-        var day = Date()
-        if !dailyCompleted.contains(Self.dayKey(day)) {
-            day = cal.date(byAdding: .day, value: -1, to: day)!
-        }
-        var streak = 0
-        while dailyCompleted.contains(Self.dayKey(day)) {
-            streak += 1
-            day = cal.date(byAdding: .day, value: -1, to: day)!
-        }
-        return streak
+    /// Streak with protection (one missed day forgiven per week); see ShadowCore's DailyStreak.
+    var streakInfo: DailyStreak.Result {
+        DailyStreak.compute(solvedDays: dailyCompleted, today: Date())
+    }
+
+    var dailyStreak: Int { streakInfo.count }
+
+    /// True when yesterday was missed but forgiven, and today's puzzle isn't solved yet.
+    var streakNeedsToday: Bool {
+        let yesterday = Self.dayKey(Calendar.current.date(byAdding: .day, value: -1, to: Date())!)
+        return !dailySolvedToday && streakInfo.protectedDays.first == yesterday && dailyStreak > 0
     }
 
     /// "6h 12m", "12m" or "under a minute" until the next daily puzzle (local midnight).
@@ -249,6 +248,11 @@ extension AppModel {
         kv.set(Array(dailyCompleted).sorted(), forKey: CloudKey.daily)
         kv.set(defaults.bool(forKey: TutorialStep.doneKey), forKey: CloudKey.tutorialDone)
         updateWidget()
+        rescheduleReminders()
+    }
+
+    func rescheduleReminders() {
+        Reminders.reschedule(solvedToday: dailySolvedToday, streak: dailyStreak)
     }
 
     func reportGameCenter() {
@@ -263,6 +267,7 @@ extension AppModel {
         static let streak = "widget.streak"
         static let lastSolvedDay = "widget.lastSolvedDay"
         static let dailyAvailable = "widget.dailyAvailable"
+        static let aliveThrough = "widget.streakAliveThrough"
     }
 
     /// Writes the daily summary the widget shows and asks iOS to redraw it.
@@ -271,6 +276,7 @@ extension AppModel {
         shared.set(dailyStreak, forKey: WidgetKey.streak)
         shared.set(dailyCompleted.max(), forKey: WidgetKey.lastSolvedDay) // "yyyy-MM-dd" sorts by date
         shared.set(dailyAvailable, forKey: WidgetKey.dailyAvailable)
+        shared.set(streakInfo.aliveThrough, forKey: WidgetKey.aliveThrough)
         WidgetCenter.shared.reloadAllTimelines()
     }
 

@@ -7,6 +7,20 @@ struct SettingsView: View {
     @AppStorage(Feedback.soundKey) private var sound = true
     @AppStorage(Feedback.hapticsKey) private var haptics = true
     @AppStorage(AppearanceSetting.key) private var appearance = AppearanceSetting.system
+    @AppStorage(Reminders.enabledKey) private var reminderOn = false
+    @AppStorage(Reminders.minutesKey) private var reminderMinutes = Reminders.defaultMinutes
+    @State private var notificationsDenied = false
+
+    /// The reminder time as a Date for the picker (only hour and minute matter).
+    private var reminderTime: Binding<Date> {
+        Binding {
+            Calendar.current.date(byAdding: .minute, value: reminderMinutes, to: Calendar.current.startOfDay(for: .now))!
+        } set: { date in
+            let c = Calendar.current.dateComponents([.hour, .minute], from: date)
+            reminderMinutes = (c.hour ?? 19) * 60 + (c.minute ?? 0)
+            app.rescheduleReminders()
+        }
+    }
     @State private var confirmReset = false
 
     /// Served by GitHub Pages from docs/privacy.html (required by App Review). Keep this page online.
@@ -19,6 +33,25 @@ struct SettingsView: View {
                     Picker("Appearance", selection: $appearance) {
                         ForEach(AppearanceSetting.allCases) { Text($0.title).tag($0) }
                     }
+                }
+                Section {
+                    Toggle("Daily Puzzle Reminder", isOn: $reminderOn)
+                        .onChange(of: reminderOn) { _, on in
+                            Task {
+                                if on, !(await Reminders.requestPermission()) {
+                                    reminderOn = false
+                                    notificationsDenied = true
+                                }
+                                app.rescheduleReminders()
+                            }
+                        }
+                    if reminderOn {
+                        DatePicker("Time", selection: reminderTime, displayedComponents: .hourAndMinute)
+                    }
+                } header: {
+                    Text("Reminder")
+                } footer: {
+                    Text("A notification when a new puzzle is ready. Skipped on days you've already played.")
                 }
                 Section("Feedback") {
                     Toggle("Sound Effects", isOn: $sound)
@@ -76,10 +109,20 @@ struct SettingsView: View {
                     Button("Done") { dismiss() }
                 }
             }
+            .alert("Notifications Are Off", isPresented: $notificationsDenied) {
+                Button("Open Settings") {
+                    if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+                        UIApplication.shared.open(url)
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("To get reminders, allow notifications for Shadow Architect in the Settings app.")
+            }
             .confirmationDialog("Reset all progress?", isPresented: $confirmReset, titleVisibility: .visible) {
                 Button("Reset Progress", role: .destructive) { app.resetProgress() }
             } message: {
-                Text("Stars and completed levels will be erased. Purchases are not affected.")
+                Text("Your stars, completed levels, daily streak and saved camera views will be erased on this device — and, if iCloud is on, on all your other devices signed in to the same Apple Account. This can't be undone. Purchases are not affected.")
             }
             .alert("Store", isPresented: Binding(get: { store.message != nil }, set: { if !$0 { store.message = nil } })) {
                 Button("OK") { store.message = nil }

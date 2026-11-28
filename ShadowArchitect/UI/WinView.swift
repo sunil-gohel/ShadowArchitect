@@ -37,6 +37,13 @@ struct WinView: View {
                         Label("\(app.dailyStreak)-day streak", systemImage: "flame.fill")
                             .font(.system(.headline, design: .rounded))
                             .foregroundStyle(Theme.accentText)
+                        Label(app.streakInfo.protectionReady
+                              ? "Miss a day? Your streak is protected once a week."
+                              : "Streak protection used — it's back within a week.",
+                              systemImage: "shield.fill")
+                            .font(.system(.footnote, design: .rounded))
+                            .foregroundStyle(Theme.secondaryText)
+                            .multilineTextAlignment(.center)
                         TimelineView(.periodic(from: .now, by: 60)) { context in
                             Text("Next puzzle in \(AppModel.timeUntilNextDaily(from: context.date))")
                                 .font(.system(.subheadline, design: .rounded))

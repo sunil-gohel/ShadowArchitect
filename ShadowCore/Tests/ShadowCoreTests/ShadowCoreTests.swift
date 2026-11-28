@@ -240,3 +240,70 @@ import Testing
         }
     }
 }
+
+@Suite struct DailyStreakTests {
+    let cal: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "UTC")!
+        return c
+    }()
+    var today: Date { cal.date(from: DateComponents(year: 2026, month: 11, day: 28, hour: 12))! }
+    func days(_ offsets: [Int]) -> Set<String> {
+        Set(offsets.map { DailyStreak.dayKey(cal.date(byAdding: .day, value: $0, to: today)!, calendar: cal) })
+    }
+
+    @Test func consecutiveDays() {
+        let r = DailyStreak.compute(solvedDays: days([0, -1, -2]), today: today, calendar: cal)
+        #expect(r.count == 3)
+        #expect(r.protectedDays.isEmpty)
+        #expect(r.protectionReady)
+    }
+
+    @Test func todayNotPlayedYetIsNotAMiss() {
+        let r = DailyStreak.compute(solvedDays: days([-1, -2]), today: today, calendar: cal)
+        #expect(r.count == 2)
+        #expect(r.protectedDays.isEmpty)
+    }
+
+    @Test func oneMissedDayIsForgiven() {
+        // Solved today, missed yesterday, solved the 3 days before.
+        let r = DailyStreak.compute(solvedDays: days([0, -2, -3, -4]), today: today, calendar: cal)
+        #expect(r.count == 4)
+        #expect(r.protectedDays == ["2026-11-27"])
+        #expect(!r.protectionReady)
+    }
+
+    @Test func twoMissesWithinAWeekBreakTheStreak() {
+        // Misses on -1 and -4: only the newest is forgiven, so the streak stops at the older miss.
+        let r = DailyStreak.compute(solvedDays: days([0, -2, -3, -5, -6]), today: today, calendar: cal)
+        #expect(r.count == 3)
+        #expect(r.protectedDays == ["2026-11-27"])
+    }
+
+    @Test func missesAWeekApartAreBothForgiven() {
+        var solved = Array(-12...0)
+        solved.removeAll { $0 == -1 || $0 == -8 }
+        let r = DailyStreak.compute(solvedDays: days(solved), today: today, calendar: cal)
+        #expect(r.count == 11)
+        #expect(r.protectedDays.count == 2)
+    }
+
+    @Test func twoMissedDaysInARowEndTheStreak() {
+        let r = DailyStreak.compute(solvedDays: days([-3, -4]), today: today, calendar: cal)
+        #expect(r.count == 0)
+        #expect(r.aliveThrough == nil)
+    }
+
+    @Test func missedYesterdayStillAliveToday() {
+        // Last solved the day before yesterday; yesterday is forgiven, so today keeps it alive.
+        let r = DailyStreak.compute(solvedDays: days([-2, -3]), today: today, calendar: cal)
+        #expect(r.count == 2)
+        #expect(r.aliveThrough == "2026-11-28")
+    }
+
+    @Test func aliveThroughIncludesTheForgivenDay() {
+        let r = DailyStreak.compute(solvedDays: days([0, -1]), today: today, calendar: cal)
+        // Missing tomorrow would be forgiven, so the streak lives through the day after tomorrow.
+        #expect(r.aliveThrough == "2026-11-30")
+    }
+}

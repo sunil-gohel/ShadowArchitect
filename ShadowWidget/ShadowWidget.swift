@@ -9,6 +9,7 @@ private enum Shared {
     static let streakKey = "widget.streak"
     static let lastSolvedKey = "widget.lastSolvedDay"
     static let availableKey = "widget.dailyAvailable"
+    static let aliveThroughKey = "widget.streakAliveThrough"
 }
 
 private let paper = Color(red: 0.98, green: 0.95, blue: 0.90)
@@ -43,9 +44,10 @@ struct DailyProvider: TimelineProvider {
         let d = Shared.suite
         let last = d?.string(forKey: Shared.lastSolvedKey)
         let today = Self.dayKey(date)
-        let yesterday = Self.dayKey(Calendar.current.date(byAdding: .day, value: -1, to: date)!)
-        // The stored streak only still counts if the last solve was today or yesterday.
-        let streak = (last == today || last == yesterday) ? (d?.integer(forKey: Shared.streakKey) ?? 0) : 0
+        // The stored streak still counts until the last day it survives without playing
+        // (the app works this out, including the once-a-week missed-day protection). "yyyy-MM-dd" compares by date.
+        let aliveThrough = d?.string(forKey: Shared.aliveThroughKey) ?? ""
+        let streak = today <= aliveThrough ? (d?.integer(forKey: Shared.streakKey) ?? 0) : 0
         return DailyEntry(date: date, streak: streak, solvedToday: last == today,
                           available: d?.bool(forKey: Shared.availableKey) ?? false,
                           nextPuzzle: Self.nextMidnight(after: date))

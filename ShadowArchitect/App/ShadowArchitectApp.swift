@@ -50,6 +50,7 @@ extension View {
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         @Bindable var model = model
@@ -81,6 +82,13 @@ struct RootView: View {
                 GameCenter.shared.showAccessPoint(model.path.isEmpty)
             }
             GameCenter.shared.authenticate()
+            Reminders.setUp()
+            Reminders.onOpen = { [model] in model.handle(url: URL(string: "shadowarchitect://daily")!) }
+            model.rescheduleReminders()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // Keep a full week of reminders queued, and drop today's once it's solved.
+            if phase == .active { model.rescheduleReminders() }
         }
         .onChange(of: model.path.isEmpty) { _, onHome in GameCenter.shared.showAccessPoint(onHome) }
     }
