@@ -45,6 +45,7 @@ final class SceneController: NSObject {
         yawRange = left ? 0.15...1.35 : -0.75...0.95
         arView = SceneARView(frame: .zero, cameraMode: .nonAR, automaticallyConfigureSession: false)
         super.init()
+        restoreCameraPose()
         (arView as? SceneARView)?.onLayout = { [weak self] in self?.updateCamera() }
         setUpView()
         buildScene()
@@ -176,6 +177,29 @@ final class SceneController: NSObject {
         camera.look(at: target, from: target + dir * distance, relativeTo: nil)
     }
 
+    /// The player's last view of each level, so reopening it doesn't reset the camera.
+    private struct CameraPose: Codable {
+        var yaw: Float
+        var pitch: Float
+        var zoom: Float
+    }
+
+    static let cameraKeyPrefix = "camera."
+    private var cameraKey: String { Self.cameraKeyPrefix + level.id }
+
+    private func restoreCameraPose() {
+        guard let data = UserDefaults.standard.data(forKey: cameraKey),
+              let pose = try? JSONDecoder().decode(CameraPose.self, from: data) else { return }
+        yaw = min(max(pose.yaw, yawRange.lowerBound), yawRange.upperBound)
+        pitch = min(max(pose.pitch, 0.12), 1.15)
+        zoom = min(max(pose.zoom, 0.6), 1.5)
+    }
+
+    private func saveCameraPose() {
+        guard let data = try? JSONEncoder().encode(CameraPose(yaw: yaw, pitch: pitch, zoom: zoom)) else { return }
+        UserDefaults.standard.set(data, forKey: cameraKey)
+    }
+
     private func installGestures() {
         arView.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(handleTap(_:))))
         let pan = UIPanGestureRecognizer(target: self, action: #selector(handlePan(_:)))
@@ -206,6 +230,7 @@ final class SceneController: NSObject {
             pitch = min(max(start.pitch + Float(t.y) * 0.006, 0.12), 1.15)
             updateCamera()
         default:
+            if panStart != nil { saveCameraPose() }
             panStart = nil
         }
     }
@@ -216,6 +241,7 @@ final class SceneController: NSObject {
         case .changed:
             zoom = min(max(pinchStart / Float(g.scale), 0.6), 1.5)
             updateCamera()
+        case .ended, .cancelled: saveCameraPose()
         default: break
         }
     }

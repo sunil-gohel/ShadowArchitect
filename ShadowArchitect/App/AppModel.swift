@@ -50,6 +50,10 @@ final class AppModel {
     func resetProgress() {
         stars = [:]
         ProgressStore.save(stars, to: defaults)
+        // Also forget the saved camera views.
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(SceneController.cameraKeyPrefix) {
+            defaults.removeObject(forKey: key)
+        }
     }
 
     /// Opens a level, or the store when it is behind the paywall.
