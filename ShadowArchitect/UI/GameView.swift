@@ -48,7 +48,7 @@ struct GameView: View {
                     .transition(.scale(scale: 0.9).combined(with: .opacity))
             }
         }
-        .navigationTitle("\(level.world)-\(level.index) · \(level.name)")
+        .navigationTitle(level.isDaily ? "Daily Puzzle" : "\(level.world)-\(level.index) · \(level.name)")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {

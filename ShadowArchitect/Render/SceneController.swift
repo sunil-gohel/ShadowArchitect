@@ -196,6 +196,7 @@ final class SceneController: NSObject {
     }
 
     private func saveCameraPose() {
+        guard !level.id.hasPrefix(LevelGenerator.dailyIDPrefix) else { return } // a new level every day
         guard let data = try? JSONEncoder().encode(CameraPose(yaw: yaw, pitch: pitch, zoom: zoom)) else { return }
         UserDefaults.standard.set(data, forKey: cameraKey)
     }

@@ -37,6 +37,26 @@ struct HomeView: View {
                         }
                         .buttonStyle(PrimaryButtonStyle())
                     }
+                    if model.dailyAvailable {
+                        Button {
+                            model.openDaily()
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: model.dailySolvedToday ? "checkmark.circle.fill" : "calendar")
+                                Text(model.dailySolvedToday ? "Daily Puzzle · Done" : "Daily Puzzle")
+                                if model.dailyStreak > 0 {
+                                    Label("\(model.dailyStreak)", systemImage: "flame.fill")
+                                        .labelStyle(.titleAndIcon)
+                                        .foregroundStyle(Theme.accent)
+                                        .monospacedDigit()
+                                }
+                            }
+                        }
+                        .buttonStyle(SecondaryButtonStyle())
+                        .accessibilityLabel(model.dailySolvedToday
+                            ? "Daily puzzle, solved today, \(model.dailyStreak) day streak"
+                            : "Daily puzzle, \(model.dailyStreak) day streak")
+                    }
                     Button {
                         model.path.append(.levels)
                     } label: {

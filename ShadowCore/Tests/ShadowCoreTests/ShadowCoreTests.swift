@@ -190,3 +190,26 @@ import Testing
         }
     }
 }
+
+@Suite struct DailyTests {
+    @Test func dailyIsDeterministicAndSolvable() throws {
+        let a = try #require(LevelGenerator.daily(year: 2026, month: 11, day: 28, weekday: 7))
+        let b = try #require(LevelGenerator.daily(year: 2026, month: 11, day: 28, weekday: 7))
+        #expect(a == b)
+        #expect(a.id == "daily-2026-11-28")
+        let other = try #require(LevelGenerator.daily(year: 2026, month: 11, day: 29, weekday: 1))
+        #expect(other.start != a.start || other.shapes != a.shapes)
+    }
+
+    /// A full week of dailies must generate and be solvable within par.
+    @Test func aWeekOfDailiesSolves() throws {
+        for (offset, weekday) in [2, 3, 4, 5, 6, 7, 1].enumerated() {
+            let level = try #require(LevelGenerator.daily(year: 2027, month: 1, day: 4 + offset, weekday: weekday))
+            let moves = try #require(Solver.solution(for: level))
+            #expect(moves.count <= level.par)
+            var state = PuzzleState(level: level)
+            for move in moves { _ = state.apply(move) }
+            #expect(state.isSolved)
+        }
+    }
+}

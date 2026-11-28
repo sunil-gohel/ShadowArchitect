@@ -32,7 +32,22 @@ struct WinView: View {
             }
 
             VStack(spacing: 10) {
-                if let next {
+                if level.isDaily {
+                    VStack(spacing: 6) {
+                        Label("\(app.dailyStreak)-day streak", systemImage: "flame.fill")
+                            .font(.system(.headline, design: .rounded))
+                            .foregroundStyle(Theme.accent)
+                        Text("Come back tomorrow for a new puzzle.")
+                            .font(.system(.subheadline, design: .rounded))
+                            .foregroundStyle(Theme.ink.opacity(0.65))
+                    }
+                    Button {
+                        app.path = []
+                    } label: {
+                        Label("Home", systemImage: "house.fill")
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                } else if let next {
                     switch app.lockState(next) {
                     case .needsPurchase:
                         UpsellCard()
