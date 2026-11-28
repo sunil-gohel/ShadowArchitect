@@ -23,7 +23,7 @@ struct GameView: View {
     var body: some View {
         ZStack {
             GameSceneView(model: game, revision: game.revision, blockedRevision: game.blockedRevision,
-                          previewRevision: game.previewRevision)
+                          previewRevision: game.previewRevision, cameraResetRevision: game.cameraResetRevision)
                 .ignoresSafeArea()
 
             VStack(spacing: 10) {
@@ -31,6 +31,24 @@ struct GameView: View {
                 if hintVisible, let hint = level.hint {
                     HintBanner(text: hint) { withAnimation { hintVisible = false } }
                         .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+                }
+                if game.cameraMoved && !game.isDemo {
+                    HStack {
+                        Spacer()
+                        Button {
+                            game.resetCamera()
+                        } label: {
+                            Label("Reset View", systemImage: "camera.rotate")
+                                .font(.system(.footnote, design: .rounded, weight: .semibold))
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .frame(minHeight: 36)
+                                .background(.ultraThinMaterial, in: .capsule)
+                        }
+                        .foregroundStyle(Theme.ink)
+                        .accessibilityLabel("Reset camera view")
+                    }
+                    .transition(.opacity)
                 }
                 Spacer()
                 if game.isDemo || findingSolution {

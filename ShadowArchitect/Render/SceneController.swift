@@ -29,11 +29,16 @@ final class SceneController: NSObject {
     private var yaw: Float
     private var pitch: Float = 0.42
     private var zoom: Float = 1
+    private let defaultYaw: Float
+    private static let defaultPitch: Float = 0.42
+    private var lastCameraReset = 0
     private var panStart: (yaw: Float, pitch: Float)?
     private var pinchStart: Float = 1
     private let yawRange: ClosedRange<Float>
 
     var onSelectPiece: ((Int) -> Void)?
+    /// Called with true when the camera leaves its default view, false when it returns.
+    var onCameraMovedChange: ((Bool) -> Void)?
 
     private var hasLeftWall: Bool { level.lights.contains { $0.wall == .left } }
     private var size: SIMD3<Float> { SIMD3(Float(level.board.size.x), Float(level.board.size.y), Float(level.board.size.z)) }
@@ -42,6 +47,7 @@ final class SceneController: NSObject {
         self.level = level
         let left = level.lights.contains { $0.wall == .left }
         yaw = left ? 0.72 : 0.35
+        defaultYaw = yaw
         yawRange = left ? 0.15...1.35 : -0.75...0.95
         arView = SceneARView(frame: .zero, cameraMode: .nonAR, automaticallyConfigureSession: false)
         super.init()
@@ -195,7 +201,34 @@ final class SceneController: NSObject {
         zoom = min(max(pose.zoom, 0.6), 1.5)
     }
 
+    private var isDefaultView: Bool {
+        abs(yaw - defaultYaw) < 0.01 && abs(pitch - Self.defaultPitch) < 0.01 && abs(zoom - 1) < 0.01
+    }
+
+    func reportCamera() {
+        onCameraMovedChange?(!isDefaultView)
+    }
+
+    /// Back to the level's starting view, forgetting the saved one.
+    func resetCamera() {
+        yaw = defaultYaw
+        pitch = Self.defaultPitch
+        zoom = 1
+        UserDefaults.standard.removeObject(forKey: cameraKey)
+        if UIAccessibility.isReduceMotionEnabled {
+            updateCamera()
+        } else {
+            let from = camera.transform
+            updateCamera()
+            let to = camera.transform
+            camera.transform = from
+            camera.move(to: to, relativeTo: camera.parent, duration: 0.35, timingFunction: .easeInOut)
+        }
+        reportCamera()
+    }
+
     private func saveCameraPose() {
+        reportCamera()
         guard !level.id.hasPrefix(LevelGenerator.dailyIDPrefix) else { return } // a new level every day
         guard let data = try? JSONEncoder().encode(CameraPose(yaw: yaw, pitch: pitch, zoom: zoom)) else { return }
         UserDefaults.standard.set(data, forKey: cameraKey)
@@ -279,6 +312,11 @@ final class SceneController: NSObject {
             updateOverlays(model)
         }
 
+        if model.cameraResetRevision != lastCameraReset {
+            lastCameraReset = model.cameraResetRevision
+            resetCamera()
+        }
+
         if model.blockedRevision != lastBlocked {
             lastBlocked = model.blockedRevision
             shake(pieces[model.selected])
@@ -355,6 +393,7 @@ struct GameSceneView: UIViewRepresentable {
     let revision: Int
     let blockedRevision: Int
     let previewRevision: Int
+    let cameraResetRevision: Int
 
     func makeCoordinator() -> SceneController {
         SceneController(level: model.level)
@@ -363,7 +402,12 @@ struct GameSceneView: UIViewRepresentable {
     func makeUIView(context: Context) -> ARView {
         let c = context.coordinator
         c.onSelectPiece = { [model] i in model.select(i) }
+        c.onCameraMovedChange = { [model] moved in
+            // Deferred: this can fire while SwiftUI is updating the view.
+            Task { @MainActor in if model.cameraMoved != moved { model.cameraMoved = moved } }
+        }
         c.sync(with: model)
+        c.reportCamera()
         return c.arView
     }
 

@@ -29,6 +29,15 @@ final class GameModel {
     /// The last move that changed the puzzle (used by the tutorial).
     private(set) var lastMove: Move?
 
+    /// True while the camera is away from the level's default view (reported by the scene).
+    var cameraMoved = false
+    /// Bumped to ask the scene to return the camera to its default view.
+    private(set) var cameraResetRevision = 0
+
+    func resetCamera() {
+        cameraResetRevision += 1
+    }
+
     /// True while (and after) the game plays a solution by itself. Demo solves don't count.
     private(set) var isDemo = false
     private(set) var demoFinished = false
