@@ -9,6 +9,17 @@ import ShadowCore
 ///
 ///     ⬛⬜⬜
 ///     ⬛⬛⬛
+/// Links to the app's App Store page.
+enum AppLinks {
+    /// The numeric Apple ID from App Store Connect (App Information → Apple ID), e.g. "6739012345".
+    /// Leave nil until the app is listed; share texts then skip the link.
+    static let appStoreID: String? = nil
+
+    static var appStoreURL: URL? {
+        appStoreID.flatMap { URL(string: "https://apps.apple.com/app/id\($0)") }
+    }
+}
+
 enum DailyShare {
     static func text(level: Level, moves: Int, stars: Int, streak: Int) -> String {
         var lines = ["Shadow Architect · Daily \(dateLabel(level))"]
@@ -21,6 +32,10 @@ enum DailyShare {
         if let target = level.targetMasks().first {
             let grid = target.cellRows(mirrored: level.lights.first?.wall == .left)
             if !grid.isEmpty { lines.append("") ; lines += grid }
+        }
+        if let url = AppLinks.appStoreURL {
+            lines.append("")
+            lines.append(url.absoluteString)
         }
         return lines.joined(separator: "\n")
     }

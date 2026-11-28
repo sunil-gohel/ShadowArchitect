@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import ShadowCore
+import WidgetKit
 
 /// App-wide state: the level pack, saved progress, navigation and the store.
 @MainActor
@@ -27,6 +28,7 @@ final class AppModel {
         self.defaults = defaults
         self.stars = ProgressStore.load(from: defaults)
         self.dailyCompleted = Set(defaults.stringArray(forKey: Self.dailyKey) ?? [])
+        startCloudSync()
     }
 
     private let defaults: UserDefaults
@@ -115,10 +117,11 @@ final class AppModel {
         if level.isDaily {
             dailyCompleted.insert(String(level.id.dropFirst(LevelGenerator.dailyIDPrefix.count)))
             defaults.set(Array(dailyCompleted), forKey: Self.dailyKey)
-            return
+        } else {
+            stars[level.id] = max(stars[level.id] ?? 0, earned)
+            ProgressStore.save(stars, to: defaults)
         }
-        stars[level.id] = max(stars[level.id] ?? 0, earned)
-        ProgressStore.save(stars, to: defaults)
+        pushToCloud()
     }
 
     /// Opens level 1-1 with the tutorial, from anywhere.
@@ -128,6 +131,15 @@ final class AppModel {
     }
 
     func resetProgress() {
+        wipeLocalProgress()
+        // Tell other devices: anything recorded before now is gone.
+        let now = Date().timeIntervalSince1970
+        defaults.set(now, forKey: CloudKey.lastResetSeen)
+        NSUbiquitousKeyValueStore.default.set(now, forKey: CloudKey.resetAt)
+        pushToCloud()
+    }
+
+    private func wipeLocalProgress() {
         stars = [:]
         ProgressStore.save(stars, to: defaults)
         dailyCompleted = []
@@ -166,4 +178,101 @@ enum ProgressStore {
 
 extension Level {
     var isDaily: Bool { id.hasPrefix(LevelGenerator.dailyIDPrefix) }
+}
+
+// MARK: - iCloud sync
+
+/// Progress follows the player's Apple Account through iCloud key-value storage.
+/// Merging never loses progress: best stars per level win and solved dailies are combined.
+/// A "Reset Progress" on any device is passed on with a timestamp so the others reset too.
+extension AppModel {
+    enum CloudKey {
+        static let stars = "cloud.stars"
+        static let daily = "cloud.daily"
+        static let tutorialDone = "cloud.tutorialDone"
+        static let resetAt = "cloud.resetAt"
+        /// Local only: the last reset time this device has applied.
+        static let lastResetSeen = "sync.lastResetSeen"
+    }
+
+    fileprivate func startCloudSync() {
+        NotificationCenter.default.addObserver(forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification,
+                                               object: NSUbiquitousKeyValueStore.default, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.mergeFromCloud() }
+        }
+        NSUbiquitousKeyValueStore.default.synchronize()
+        mergeFromCloud()
+    }
+
+    func mergeFromCloud() {
+        let kv = NSUbiquitousKeyValueStore.default
+
+        // A reset made on another device since we last looked.
+        let remoteReset = kv.double(forKey: CloudKey.resetAt)
+        if remoteReset > 0 {
+            if defaults.object(forKey: CloudKey.lastResetSeen) == nil {
+                // First sync on this device: adopt the old reset without wiping what's here.
+                defaults.set(remoteReset, forKey: CloudKey.lastResetSeen)
+            } else if remoteReset > defaults.double(forKey: CloudKey.lastResetSeen) {
+                wipeLocalProgress()
+                defaults.set(remoteReset, forKey: CloudKey.lastResetSeen)
+            }
+        }
+
+        var merged = stars
+        if let data = kv.data(forKey: CloudKey.stars),
+           let remote = try? JSONDecoder().decode([String: Int].self, from: data) {
+            for (id, s) in remote { merged[id] = max(merged[id] ?? 0, s) }
+        }
+        if merged != stars {
+            stars = merged
+            ProgressStore.save(stars, to: defaults)
+        }
+
+        let days = dailyCompleted.union(kv.array(forKey: CloudKey.daily) as? [String] ?? [])
+        if days != dailyCompleted {
+            dailyCompleted = days
+            defaults.set(Array(days), forKey: Self.dailyKey)
+        }
+
+        if kv.bool(forKey: CloudKey.tutorialDone) {
+            defaults.set(true, forKey: TutorialStep.doneKey)
+        }
+        pushToCloud()
+    }
+
+    /// Writes local progress to iCloud (cheap; the system batches uploads).
+    func pushToCloud() {
+        let kv = NSUbiquitousKeyValueStore.default
+        if let data = try? JSONEncoder().encode(stars) { kv.set(data, forKey: CloudKey.stars) }
+        kv.set(Array(dailyCompleted).sorted(), forKey: CloudKey.daily)
+        kv.set(defaults.bool(forKey: TutorialStep.doneKey), forKey: CloudKey.tutorialDone)
+        updateWidget()
+    }
+
+    // MARK: - Widget
+
+    /// Shared with the widget extension through the App Group.
+    enum WidgetKey {
+        static let suite = "group.com.sunilgohel.shadowarchitect"
+        static let streak = "widget.streak"
+        static let lastSolvedDay = "widget.lastSolvedDay"
+        static let dailyAvailable = "widget.dailyAvailable"
+    }
+
+    /// Writes the daily summary the widget shows and asks iOS to redraw it.
+    func updateWidget() {
+        guard let shared = UserDefaults(suiteName: WidgetKey.suite) else { return }
+        shared.set(dailyStreak, forKey: WidgetKey.streak)
+        shared.set(dailyCompleted.max(), forKey: WidgetKey.lastSolvedDay) // "yyyy-MM-dd" sorts by date
+        shared.set(dailyAvailable, forKey: WidgetKey.dailyAvailable)
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /// Handles shadowarchitect://daily (from the widget).
+    func handle(url: URL) {
+        guard url.scheme == "shadowarchitect", url.host == "daily" else { return }
+        showStore = false
+        path = dailyAvailable ? [.daily(day: todayKey)] : []
+    }
 }

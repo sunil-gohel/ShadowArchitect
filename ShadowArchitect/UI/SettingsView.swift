@@ -44,7 +44,7 @@ struct SettingsView: View {
                 Section("About") {
                     Link("Privacy Policy", destination: Self.privacyPolicyURL)
                     LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")
-                    Text("Shadow Architect collects no personal data. Your progress is stored only on this device.")
+                    Text("Shadow Architect collects no personal data. Your progress is stored on this device and, if iCloud is on, in your own iCloud account so it follows you to your other devices.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }

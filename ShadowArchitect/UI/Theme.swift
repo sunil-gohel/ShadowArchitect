@@ -27,6 +27,9 @@ enum Theme {
         UIColor(red: 0.55, green: 0.30, blue: 0.70, alpha: 1), // purple
     ]
 
+    /// Names matching `pieceColors`, for hints.
+    static let pieceNames = ["blue", "orange", "purple"]
+
     static let wall = UIColor(red: 0.97, green: 0.95, blue: 0.91, alpha: 1)
     static let floor = UIColor(red: 0.88, green: 0.84, blue: 0.78, alpha: 1)
     /// Target outline (high contrast against both wall and shadow).

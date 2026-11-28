@@ -13,6 +13,8 @@ struct GameView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(TutorialStep.doneKey) private var tutorialDone = false
     @State private var tutorialStep: TutorialStep?
+    @State private var hint: HintCard.Content?
+    @State private var hintMoves: [Move] = []
 
     init(level: Level) {
         self.level = level
@@ -28,7 +30,10 @@ struct GameView: View {
 
             VStack(spacing: 10) {
                 StatusBar(game: game)
-                if hintVisible, let hint = level.hint {
+                if let hint {
+                    HintCard(content: hint, nextHint: showNextMoveHint, watchSolution: watchSolution, close: closeHint)
+                        .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+                } else if hintVisible, let hint = level.hint {
                     HintBanner(text: hint) { withAnimation { hintVisible = false } }
                         .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
                 }
@@ -99,6 +104,10 @@ struct GameView: View {
                 if tutorialStep == step { advanceTutorial() }
             }
         }
+        .onChange(of: game.state.moveCount) {
+            // A hint is worked out for one position; any move makes it stale.
+            if hint != nil { closeHint() }
+        }
         .onChange(of: game.closenessRevision) {
             // VoiceOver users don't see the glow or may have haptics off.
             AccessibilityNotification.Announcement(game.closeness == 2 ? "Almost there" : "Getting warmer").post()
@@ -111,6 +120,11 @@ struct GameView: View {
         .navigationTitle(level.isDaily ? "Daily Puzzle" : "\(level.world)-\(level.index) · \(level.name)")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(action: requestHint) { Image(systemName: "lightbulb") }
+                    .disabled(game.solved || game.isDemo || hint != nil)
+                    .accessibilityLabel("Hint")
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     // Only ask when there is progress to lose.
@@ -141,6 +155,44 @@ struct GameView: View {
         }
     }
 
+    // MARK: Hints
+
+    private func requestHint() {
+        withAnimation {
+            hintVisible = false
+            hint = .loading
+        }
+        let level = level
+        let placements = game.state.placements
+        let presets = game.state.lightPresets
+        Task {
+            let moves = await Task.detached(priority: .userInitiated) {
+                Solver.solution(for: level, placements: placements, lightPresets: presets)
+            }.value
+            guard case .loading? = hint else { return } // closed or moved meanwhile
+            withAnimation {
+                if let moves, let first = moves.first {
+                    hintMoves = moves
+                    hint = .hint(step: 1, text: HintText.general(first, pieceCount: game.pieceCount, remaining: moves.count))
+                } else {
+                    hint = .unavailable
+                }
+            }
+        }
+    }
+
+    private func showNextMoveHint() {
+        guard let first = hintMoves.first else { return }
+        withAnimation { hint = .hint(step: 2, text: HintText.exact(first, pieceCount: game.pieceCount)) }
+        game.preview(first)
+    }
+
+    private func closeHint() {
+        withAnimation { hint = nil }
+        hintMoves = []
+        game.cancelPreview()
+    }
+
     private func advanceTutorial() {
         withAnimation(.easeInOut(duration: 0.2)) {
             if let next = tutorialStep?.next { tutorialStep = next } else { finishTutorial() }
@@ -150,6 +202,7 @@ struct GameView: View {
     private func finishTutorial() {
         withAnimation(.easeInOut(duration: 0.2)) { tutorialStep = nil }
         tutorialDone = true
+        app.pushToCloud()
     }
 
     private func replay() {
@@ -159,6 +212,7 @@ struct GameView: View {
 
     /// Works out a par solution off the main thread, then plays it.
     private func watchSolution() {
+        closeHint()
         withAnimation {
             showWin = false
             findingSolution = true

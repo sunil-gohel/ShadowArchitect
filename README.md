@@ -36,6 +36,8 @@ If no simulator is listed, install one in **Xcode → Settings → Components �
 
 ## Before you submit to the App Store
 
+0. **Apple Developer Program:** publishing needs the paid membership. A free "Personal Team" can install
+   on your own iPhone but cannot use iCloud or submit to the App Store.
 1. **Bundle ID:** set to `com.sunilgohel.shadowarchitect` (target → Signing & Capabilities) and pick your Team.
 2. **IAP product ID:** create a *Non-Consumable* in App Store Connect and set the same ID in
    `StoreManager.fullGameID` and `Configuration.storekit`
@@ -49,6 +51,14 @@ If no simulator is listed, install one in **Xcode → Settings → Components �
 7. **Review notes:** "Levels 1–20 are free. The Full Game IAP can be opened from the Home screen
    ('Unlock Full Game') or Settings. Restore Purchases is in both the store screen and Settings."
 8. Test on a real iPhone and iPad through TestFlight: purchase, restore, iPad rotation and Split View.
+9. **iCloud sync:** the iCloud (key-value storage) entitlement is only in **Release** builds
+   (`Config/ShadowArchitect.entitlements`), because free teams can't sign it. With a paid team, Xcode's
+   automatic signing adds the capability; to test sync in Debug, point the Debug `CODE_SIGN_ENTITLEMENTS`
+   at the same file.
+10. **Widget:** the `ShadowWidget` extension shares data through the App Group
+    `group.com.sunilgohel.shadowarchitect` (both targets' entitlements).
+11. **App Store link in shares:** once the app is listed, set `AppLinks.appStoreID` (in `DailyShare.swift`)
+    to the numeric Apple ID from App Store Connect.
 
 ## How the App Store guidelines are covered
 

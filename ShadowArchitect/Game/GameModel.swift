@@ -87,9 +87,15 @@ final class GameModel {
     }
 
     func beginPreview(_ axis: Axis, positive: Bool) {
+        preview(.rotate(piece: selected, axis: axis, positive: positive))
+    }
+
+    /// Shows any move as a ghost without applying it (rotation preview and hints).
+    /// Selects the move's piece first so the ghost appears on it.
+    func preview(_ move: Move) {
         guard !solved else { return }
-        let move = Move.rotate(piece: selected, axis: axis, positive: positive)
-        if let r = state.result(of: move), r.placements != state.placements {
+        if let piece = move.piece, piece != selected { select(piece) }
+        if let r = state.result(of: move), r.placements != state.placements || r.lightPresets != state.lightPresets {
             let masks = PuzzleState.masks(level: level, placements: r.placements, lightPresets: r.lightPresets)
             let score = zip(masks, state.targets).map { MatchEvaluator.iou($0, $1) }.min() ?? 0
             preview = RotationPreview(move: move, placements: r.placements, masks: masks, score: score)

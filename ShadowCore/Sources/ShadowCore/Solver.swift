@@ -20,7 +20,12 @@ public enum Solver {
 
     /// A solution from the level's start, or nil if none is found within the search limits.
     public static func solution(for level: Level) -> [Move]? {
-        let start = Node(placements: level.start, presets: level.lights.map(\.start))
+        solution(for: level, placements: level.start, lightPresets: level.lights.map(\.start))
+    }
+
+    /// A solution from any position of the level (used for hints mid-game).
+    public static func solution(for level: Level, placements: [Placement], lightPresets: [Int]) -> [Move]? {
+        let start = Node(placements: placements, presets: lightPresets)
         let targets = level.targetMasks()
         let moves = shadowRelevantMoves(for: level)
         let pieces = level.shapes.count
@@ -58,7 +63,14 @@ public enum Solver {
             }
             if best == nil || path.count < best!.count { best = path }
         }
-        return best
+        if let best { return best }
+
+        // Pieces can block each other's spots so no one-at-a-time order works (this happens
+        // mid-game). Fall back to searching all pieces' moves together for any matching shadow.
+        return search(level: level, from: start, moves: moves, maxStates: 400_000) { node in
+            let masks = PuzzleState.masks(level: level, placements: node.placements, lightPresets: node.presets)
+            return zip(masks, targets).allSatisfy { MatchEvaluator.iou($0, $1) >= MatchEvaluator.solvedThreshold }
+        }?.moves
     }
 
     // MARK: - Search

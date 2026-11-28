@@ -45,6 +45,7 @@ struct RootView: View {
         .sheet(isPresented: $model.showStore) {
             StoreView()
         }
+        .onOpenURL { model.handle(url: $0) }
     }
 }
 

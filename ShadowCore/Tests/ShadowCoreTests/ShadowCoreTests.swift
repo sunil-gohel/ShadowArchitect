@@ -224,3 +224,19 @@ import Testing
         #expect(mask.cellRows(filled: "#", empty: ".", mirrored: true) == [".#", "##"])
     }
 }
+
+@Suite struct HintSolverTests {
+    /// Hints solve from the player's current position, not just the start.
+    @Test func solvesFromMidGamePositions() throws {
+        for level in try LevelCatalog.loadBundled() {
+            var state = PuzzleState(level: level)
+            // Wander off the start with a few legal moves.
+            for move in Solver.shadowRelevantMoves(for: level).prefix(3) { _ = state.apply(move) }
+            guard !state.isSolved else { continue }
+            let moves = try #require(Solver.solution(for: level, placements: state.placements, lightPresets: state.lightPresets),
+                                     "no hint path for \(level.id)")
+            for move in moves { _ = state.apply(move) }
+            #expect(state.isSolved, "\(level.id): hint path did not solve")
+        }
+    }
+}
