@@ -3,8 +3,8 @@ import SwiftUI
 
 struct HomeView: View {
     @Environment(AppModel.self) private var model
-    @Environment(StoreManager.self) private var store
     @State private var showSettings = false
+    @State private var showStats = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -31,6 +31,9 @@ struct HomeView: View {
                 Spacer()
 
                 VStack(spacing: 12) {
+                    if model.dailyAvailable {
+                        DailyCard()
+                    }
                     if let next = model.continueLevel {
                         Button {
                             model.open(next)
@@ -39,78 +42,16 @@ struct HomeView: View {
                         }
                         .buttonStyle(PrimaryButtonStyle())
                     }
-                    if model.dailyAvailable {
-                        // Re-evaluated every minute, so the countdown ticks and the button resets at midnight.
-                        TimelineView(.periodic(from: .now, by: 60)) { context in
-                            let solved = model.dailySolvedToday
-                            let countdown = AppModel.timeUntilNextDaily(from: context.date)
-                            Button {
-                                model.openDaily()
-                            } label: {
-                                VStack(spacing: 2) {
-                                    HStack(spacing: 8) {
-                                        Image(systemName: solved ? "checkmark.circle.fill" : "calendar")
-                                        Text("Daily Puzzle")
-                                        if model.dailyStreak > 0 {
-                                            Label("\(model.dailyStreak)", systemImage: "flame.fill")
-                                                .labelStyle(.titleAndIcon)
-                                                .foregroundStyle(Theme.accentText)
-                                                .monospacedDigit()
-                                            if model.streakInfo.protectionReady {
-                                                Image(systemName: "shield.fill")
-                                                    .font(.caption)
-                                                    .foregroundStyle(Theme.secondaryText)
-                                                    .accessibilityLabel("streak protected")
-                                            }
-                                        }
-                                    }
-                                    if model.streakNeedsToday {
-                                        Text("Streak saved yesterday · play today to keep it")
-                                            .font(.system(.caption, design: .rounded, weight: .medium))
-                                            .foregroundStyle(Theme.accentText)
-                                    }
-                                    if solved {
-                                        Text("Done · next in \(countdown)")
-                                            .font(.system(.caption, design: .rounded, weight: .medium))
-                                            .foregroundStyle(Theme.secondaryText)
-                                            .monospacedDigit()
-                                    }
-                                }
-                            }
-                            .buttonStyle(SecondaryButtonStyle())
-                            .accessibilityLabel(solved
-                                ? "Daily puzzle, solved today. Next puzzle in \(countdown). \(model.dailyStreak) day streak"
-                                : "Daily puzzle, \(model.dailyStreak) day streak")
-                        }
-                    }
                     Button {
                         model.path.append(.levels)
                     } label: {
                         Label("Levels", systemImage: "square.grid.3x3.fill")
                     }
                     .buttonStyle(SecondaryButtonStyle())
-                    if !store.isPurchased {
-                        Button {
-                            model.showStore = true
-                        } label: {
-                            Label("Unlock Full Game", systemImage: "lock.open.fill")
-                        }
-                        .buttonStyle(SecondaryButtonStyle())
-                    }
                 }
                 .padding(.horizontal, 24)
 
                 WorldProgressRow()
-
-                HStack(spacing: 6) {
-                    Image(systemName: "star.fill").foregroundStyle(Theme.accent)
-                    Text("\(model.totalStars) / \(model.maxStars)")
-                        .monospacedDigit()
-                }
-                .font(.system(.footnote, design: .rounded, weight: .semibold))
-                .foregroundStyle(Theme.secondaryText)
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("\(model.totalStars) of \(model.maxStars) stars collected")
 
                 Spacer(minLength: 12)
             }
@@ -118,7 +59,13 @@ struct HomeView: View {
             }
         }
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button {
+                    showStats = true
+                } label: {
+                    Image(systemName: "chart.bar.fill")
+                }
+                .accessibilityLabel("Stats")
                 Button {
                     showSettings = true
                 } label: {
@@ -129,6 +76,9 @@ struct HomeView: View {
         }
         .sheet(isPresented: $showSettings) {
             SettingsView().appAppearance()
+        }
+        .sheet(isPresented: $showStats) {
+            StatsView().appAppearance()
         }
     }
 }
@@ -243,5 +193,94 @@ private struct WorldProgress: View {
         .accessibilityLabel(locked
             ? "World \(world.number), \(world.name), part of the full game"
             : "World \(world.number), \(world.name), \(done) of \(levels.count) levels solved")
+    }
+}
+
+/// Today's daily puzzle as a card: streak, protection, and status or countdown.
+private struct DailyCard: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        // Re-evaluated every minute, so the countdown ticks and the card resets at midnight.
+        TimelineView(.periodic(from: .now, by: 60)) { context in
+            let solved = model.dailySolvedToday
+            let countdown = AppModel.timeUntilNextDaily(from: context.date)
+            let streak = model.dailyStreak
+            Button {
+                model.openDaily()
+            } label: {
+                HStack(spacing: 14) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 14)
+                            .fill(solved ? Color(uiColor: Theme.targetMatched).opacity(0.18) : Theme.accent.opacity(0.18))
+                        Image(systemName: solved ? "checkmark" : "calendar")
+                            .font(.system(.title3, weight: .bold))
+                            .foregroundStyle(solved ? Color(uiColor: Theme.targetMatched) : Theme.accentText)
+                    }
+                    .frame(width: 48, height: 48)
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) {
+                            Text("Daily Puzzle")
+                                .font(.system(.headline, design: .rounded))
+                                .foregroundStyle(Theme.ink)
+                            if streak > 0 {
+                                Label("\(streak)", systemImage: "flame.fill")
+                                    .labelStyle(.titleAndIcon)
+                                    .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                                    .foregroundStyle(Theme.accentText)
+                                    .monospacedDigit()
+                                if model.streakInfo.protectionReady {
+                                    Image(systemName: "shield.fill")
+                                        .font(.caption)
+                                        .foregroundStyle(Theme.secondaryText)
+                                }
+                            }
+                        }
+                        Group {
+                            if model.streakNeedsToday {
+                                Text("Streak saved yesterday · play today to keep it")
+                                    .foregroundStyle(Theme.accentText)
+                            } else if solved {
+                                Text("Done · next in \(countdown)")
+                                    .foregroundStyle(Theme.secondaryText)
+                            } else {
+                                Text("Today's puzzle is ready")
+                                    .foregroundStyle(Theme.secondaryText)
+                            }
+                        }
+                        .font(.system(.caption, design: .rounded, weight: .medium))
+                        .monospacedDigit()
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.secondaryText)
+                }
+                .padding(14)
+                .frame(maxWidth: 320)
+                .background(Theme.surface.opacity(0.8), in: .rect(cornerRadius: 20))
+                .overlay(RoundedRectangle(cornerRadius: 20).stroke(Theme.ink.opacity(0.08)))
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(accessibilityText(solved: solved, countdown: countdown, streak: streak))
+            .accessibilityAddTraits(.isButton)
+        }
+    }
+
+    private func accessibilityText(solved: Bool, countdown: String, streak: Int) -> String {
+        var parts = ["Daily puzzle"]
+        if streak > 0 { parts.append("\(streak) day streak") }
+        if model.streakNeedsToday {
+            parts.append("streak saved yesterday, play today to keep it")
+        } else if solved {
+            parts.append("solved today, next puzzle in \(countdown)")
+        } else {
+            parts.append("today's puzzle is ready")
+        }
+        return parts.joined(separator: ", ")
     }
 }

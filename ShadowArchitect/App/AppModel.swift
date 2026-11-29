@@ -22,12 +22,20 @@ final class AppModel {
     @ObservationIgnored private var dailyCache: [String: Level] = [:]
     private static let dailyKey = "daily.completed"
 
+    /// Lifetime counters for the stats screen.
+    private(set) var totalMoves: Int
+    private(set) var totalSolves: Int
+    private static let movesKey = "stats.totalMoves"
+    private static let solvesKey = "stats.totalSolves"
+
     init(defaults: UserDefaults = .standard) {
         self.levels = (try? LevelCatalog.loadBundled()) ?? []
         self.store = StoreManager()
         self.defaults = defaults
         self.stars = ProgressStore.load(from: defaults)
         self.dailyCompleted = Set(defaults.stringArray(forKey: Self.dailyKey) ?? [])
+        self.totalMoves = defaults.integer(forKey: Self.movesKey)
+        self.totalSolves = defaults.integer(forKey: Self.solvesKey)
         startCloudSync()
     }
 
@@ -112,7 +120,15 @@ final class AppModel {
         levels.first { stars[$0.id] == nil && lockState($0) == .unlocked } ?? levels.last { lockState($0) == .unlocked }
     }
 
+    /// Counts one move the player made (not demo moves). Saved locally; synced with the next solve.
+    func recordMove() {
+        totalMoves += 1
+        defaults.set(totalMoves, forKey: Self.movesKey)
+    }
+
     func recordCompletion(_ level: Level, stars earned: Int) {
+        totalSolves += 1
+        defaults.set(totalSolves, forKey: Self.solvesKey)
         if level.isDaily {
             dailyCompleted.insert(String(level.id.dropFirst(LevelGenerator.dailyIDPrefix.count)))
             defaults.set(Array(dailyCompleted), forKey: Self.dailyKey)
@@ -140,6 +156,10 @@ final class AppModel {
     }
 
     private func wipeLocalProgress() {
+        totalMoves = 0
+        totalSolves = 0
+        defaults.removeObject(forKey: Self.movesKey)
+        defaults.removeObject(forKey: Self.solvesKey)
         stars = [:]
         ProgressStore.save(stars, to: defaults)
         dailyCompleted = []
@@ -191,6 +211,8 @@ extension AppModel {
         static let daily = "cloud.daily"
         static let tutorialDone = "cloud.tutorialDone"
         static let resetAt = "cloud.resetAt"
+        static let totalMoves = "cloud.totalMoves"
+        static let totalSolves = "cloud.totalSolves"
         /// Local only: the last reset time this device has applied.
         static let lastResetSeen = "sync.lastResetSeen"
     }
@@ -235,6 +257,12 @@ extension AppModel {
             defaults.set(Array(days), forKey: Self.dailyKey)
         }
 
+        // Lifetime counters: the larger value wins (each device only ever adds).
+        let moves = max(totalMoves, Int(kv.longLong(forKey: CloudKey.totalMoves)))
+        if moves != totalMoves { totalMoves = moves; defaults.set(moves, forKey: Self.movesKey) }
+        let solves = max(totalSolves, Int(kv.longLong(forKey: CloudKey.totalSolves)))
+        if solves != totalSolves { totalSolves = solves; defaults.set(solves, forKey: Self.solvesKey) }
+
         if kv.bool(forKey: CloudKey.tutorialDone) {
             defaults.set(true, forKey: TutorialStep.doneKey)
         }
@@ -246,6 +274,8 @@ extension AppModel {
         let kv = NSUbiquitousKeyValueStore.default
         if let data = try? JSONEncoder().encode(stars) { kv.set(data, forKey: CloudKey.stars) }
         kv.set(Array(dailyCompleted).sorted(), forKey: CloudKey.daily)
+        kv.set(Int64(totalMoves), forKey: CloudKey.totalMoves)
+        kv.set(Int64(totalSolves), forKey: CloudKey.totalSolves)
         kv.set(defaults.bool(forKey: TutorialStep.doneKey), forKey: CloudKey.tutorialDone)
         updateWidget()
         rescheduleReminders()
@@ -285,5 +315,44 @@ extension AppModel {
         guard url.scheme == "shadowarchitect", url.host == "daily" else { return }
         showStore = false
         path = dailyAvailable ? [.daily(day: todayKey)] : []
+    }
+}
+
+// MARK: - Stats
+
+extension AppModel {
+    struct Stats {
+        var levelsSolved: Int
+        var levelsTotal: Int
+        var stars: Int
+        var maxStars: Int
+        /// Levels with three stars (solved in par moves or fewer).
+        var atPar: Int
+        /// World numbers where every level has three stars.
+        var perfectWorlds: [Int]
+        var currentStreak: Int
+        var bestStreak: Int
+        var dailiesSolved: Int
+        var totalMoves: Int
+        var totalSolves: Int
+        var perWorld: [(world: WorldInfo, solved: Int, total: Int, stars: Int)]
+    }
+
+    var stats: Stats {
+        let perWorld = LevelCatalog.worlds.map { w in
+            let ls = levels(inWorld: w.number)
+            return (w, ls.filter { stars[$0.id] != nil }.count, ls.count, ls.compactMap { stars[$0.id] }.reduce(0, +))
+        }
+        let perfect = LevelCatalog.worlds.map(\.number).filter { w in
+            let ls = levels(inWorld: w)
+            return !ls.isEmpty && ls.allSatisfy { stars[$0.id] == 3 }
+        }
+        let current = dailyStreak
+        return Stats(levelsSolved: stars.count, levelsTotal: levels.count, stars: totalStars, maxStars: maxStars,
+                     atPar: stars.values.filter { $0 == 3 }.count, perfectWorlds: perfect,
+                     currentStreak: current,
+                     bestStreak: max(current, DailyStreak.longest(solvedDays: dailyCompleted)),
+                     dailiesSolved: dailyCompleted.count, totalMoves: totalMoves, totalSolves: totalSolves,
+                     perWorld: perWorld)
     }
 }

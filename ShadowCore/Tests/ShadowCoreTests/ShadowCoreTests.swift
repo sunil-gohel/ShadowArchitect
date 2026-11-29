@@ -301,6 +301,15 @@ import Testing
         #expect(r.aliveThrough == "2026-11-28")
     }
 
+    @Test func longestStreakLooksAtHistory() {
+        // An old 5-day run (with one forgiven miss), then a gap, then a current 2-day run.
+        var solved = [-20, -19, -17, -16, -15] // -18 forgiven
+        solved += [0, -1]
+        let set = days(solved)
+        #expect(DailyStreak.longest(solvedDays: set, calendar: cal) == 5)
+        #expect(DailyStreak.compute(solvedDays: set, today: today, calendar: cal).count == 2)
+    }
+
     @Test func aliveThroughIncludesTheForgivenDay() {
         let r = DailyStreak.compute(solvedDays: days([0, -1]), today: today, calendar: cal)
         // Missing tomorrow would be forgiven, so the streak lives through the day after tomorrow.

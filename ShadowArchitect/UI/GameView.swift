@@ -79,9 +79,11 @@ struct GameView: View {
                 if tutorialStep == step { advanceTutorial() }
             }
         }
-        .onChange(of: game.state.moveCount) {
+        .onChange(of: game.state.moveCount) { old, new in
             // A hint is worked out for one position; any move makes it stale.
             if hint != nil { closeHint() }
+            // Lifetime move counter for the stats screen (undo, restart and demos don't count).
+            if new > old && !game.isDemo { app.recordMove() }
         }
         .onChange(of: game.closenessRevision) {
             // VoiceOver users don't see the glow or may have haptics off.

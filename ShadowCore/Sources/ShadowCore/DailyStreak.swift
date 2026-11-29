@@ -22,6 +22,21 @@ public enum DailyStreak {
         return String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!)
     }
 
+    /// The longest streak ever reached (same protection rules), for the stats screen.
+    public static func longest(solvedDays: Set<String>, calendar: Calendar = .current) -> Int {
+        var best = 0
+        for key in solvedDays {
+            let parts = key.split(separator: "-").compactMap { Int($0) }
+            guard parts.count == 3,
+                  let day = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
+            else { continue }
+            // The streak as it stood at the end of that day.
+            let upToThen = solvedDays.filter { $0 <= key }
+            best = max(best, compute(solvedDays: upToThen, today: day, calendar: calendar).count)
+        }
+        return best
+    }
+
     public static func compute(solvedDays: Set<String>, today: Date, calendar: Calendar = .current) -> Result {
         func key(_ offset: Int) -> String {
             dayKey(calendar.date(byAdding: .day, value: offset, to: today)!, calendar: calendar)
