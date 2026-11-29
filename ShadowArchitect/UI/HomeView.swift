@@ -5,6 +5,8 @@ struct HomeView: View {
     @Environment(AppModel.self) private var model
     @State private var showSettings = false
     @State private var showStats = false
+    /// The logo only animates while the home screen is showing.
+    @State private var isVisible = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -15,12 +17,12 @@ struct HomeView: View {
             CenteredScrollView {
             VStack(spacing: 28) {
                 Spacer()
-                LogoMark()
+                LogoMark(animated: isVisible)
                     .frame(width: typeSize.isAccessibilitySize ? 96 : 150, height: typeSize.isAccessibilitySize ? 96 : 150)
                     .accessibilityHidden(true)
                 VStack(spacing: 6) {
                     Text("Shadow Architect")
-                        .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                        .font(Theme.display(36, relativeTo: .largeTitle))
                         .foregroundStyle(Theme.ink)
                     Text("Turn the blocks. Shape the shadow.")
                         .font(.system(.body, design: .rounded))
@@ -74,6 +76,8 @@ struct HomeView: View {
                 .accessibilityLabel("Settings")
             }
         }
+        .onAppear { isVisible = true }
+        .onDisappear { isVisible = false }
         .sheet(isPresented: $showSettings) {
             SettingsView().appAppearance()
         }
@@ -85,16 +89,51 @@ struct HomeView: View {
 
 /// The app's mark: a block casting a long shadow onto a wall.
 struct LogoMark: View {
+    /// Home screen only: a small sun drifts and the shadow leans away from it, like a sundial.
+    var animated = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private static let cycle: Double = 10 // seconds for the sun to go across and back
+
     var body: some View {
+        Group {
+            if animated && !reduceMotion {
+                TimelineView(.animation(minimumInterval: 1.0 / 30)) { timeline in
+                    let t = timeline.date.timeIntervalSinceReferenceDate
+                    canvas(phase: sin(2 * .pi * t / Self.cycle), showSun: true)
+                }
+            } else {
+                canvas(phase: 0, showSun: false)
+            }
+        }
+        .shadow(color: .black.opacity(0.12), radius: 12, y: 6)
+    }
+
+    /// `phase` runs from -1 (sun on the left) to 1 (sun on the right).
+    private func canvas(phase: Double, showSun: Bool) -> some View {
         Canvas { ctx, size in
             let s = min(size.width, size.height)
             let r = CGRect(x: 0, y: 0, width: s, height: s)
-            ctx.fill(Path(roundedRect: r, cornerRadius: s * 0.22), with: .color(Theme.fixedPaper))
-            // Shadow silhouette.
+            let tile = Path(roundedRect: r, cornerRadius: s * 0.22)
+            ctx.fill(tile, with: .color(Theme.fixedPaper))
+            ctx.clip(to: tile)
+
+            // Sun.
+            if showSun {
+                let sunR = s * 0.055
+                let sun = CGRect(x: s * (0.5 + 0.3 * phase) - sunR, y: s * 0.1 - sunR, width: sunR * 2, height: sunR * 2)
+                ctx.fill(Path(ellipseIn: sun.insetBy(dx: -sunR * 0.6, dy: -sunR * 0.6)),
+                         with: .color(Color(red: 1.0, green: 0.80, blue: 0.22).opacity(0.25)))
+                ctx.fill(Path(ellipseIn: sun), with: .color(Color(red: 1.0, green: 0.80, blue: 0.22)))
+            }
+
+            // Shadow silhouette, leaning away from the sun (pivoting at its base).
             var shadow = Path()
             shadow.addRect(CGRect(x: s * 0.18, y: s * 0.22, width: s * 0.22, height: s * 0.5))
             shadow.addRect(CGRect(x: s * 0.18, y: s * 0.50, width: s * 0.48, height: s * 0.22))
-            ctx.fill(shadow, with: .color(Theme.fixedInk.opacity(0.75)))
+            let base = s * 0.72, lean = 0.25 * phase
+            let shear = CGAffineTransform(a: 1, b: 0, c: lean, d: 1, tx: -lean * base, ty: 0)
+            ctx.fill(shadow.applying(shear), with: .color(Theme.fixedInk.opacity(0.75)))
+
             // Block (isometric cube).
             let cx = s * 0.66, cy = s * 0.50, e = s * 0.17
             var top = Path()
@@ -119,7 +158,6 @@ struct LogoMark: View {
             ctx.fill(left, with: .color(Theme.accent))
             ctx.fill(right, with: .color(Color(red: 0.80, green: 0.40, blue: 0.18)))
         }
-        .shadow(color: .black.opacity(0.12), radius: 12, y: 6)
     }
 }
 
@@ -222,7 +260,7 @@ private struct DailyCard: View {
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 6) {
                             Text("Daily Puzzle")
-                                .font(.system(.headline, design: .rounded))
+                                .font(Theme.display(18, relativeTo: .headline))
                                 .foregroundStyle(Theme.ink)
                             if streak > 0 {
                                 Label("\(streak)", systemImage: "flame.fill")

@@ -96,6 +96,7 @@ struct SettingsView: View {
                 }
                 Section("About") {
                     Link("Privacy Policy", destination: Self.privacyPolicyURL)
+                    NavigationLink("Acknowledgments") { AcknowledgmentsView() }
                     LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")
                     Text("Shadow Architect collects no personal data. Your progress is stored on this device and, if iCloud is on, in your own iCloud account so it follows you to your other devices.")
                         .font(.footnote)
@@ -130,5 +131,31 @@ struct SettingsView: View {
                 Text(store.message ?? "")
             }
         }
+    }
+}
+
+/// Licenses for third-party resources bundled with the app.
+private struct AcknowledgmentsView: View {
+    private var fontLicense: String {
+        Bundle.main.url(forResource: "Righteous-OFL", withExtension: "txt")
+            .flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Righteous font")
+                    .font(.headline)
+                Text("Used for titles. Copyright (c) 2011 Brian J. Bonislawsky DBA Astigmatic (AOETI). Licensed under the SIL Open Font License, Version 1.1.")
+                    .font(.subheadline)
+                Text(fontLicense)
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+            }
+            .padding()
+        }
+        .navigationTitle("Acknowledgments")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

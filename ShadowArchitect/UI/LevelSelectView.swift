@@ -51,7 +51,7 @@ struct LevelSelectView: View {
             header {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("World \(world.number) · \(world.name)")
-                        .font(.system(.title3, design: .rounded, weight: .bold))
+                        .font(Theme.display(21, relativeTo: .title3))
                     Text(world.subtitle)
                         .font(.subheadline)
                         .foregroundStyle(Theme.secondaryText)

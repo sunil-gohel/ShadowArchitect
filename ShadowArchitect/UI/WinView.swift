@@ -19,7 +19,7 @@ struct WinView: View {
         let next = app.next(after: level)
         VStack(spacing: 16) {
             Text("Solved!")
-                .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                .font(Theme.display(36, relativeTo: .largeTitle))
                 .foregroundStyle(Theme.ink)
             if !shadows.isEmpty {
                 VStack(spacing: 6) {
@@ -163,7 +163,7 @@ private struct UpsellCard: View {
         VStack(spacing: 12) {
             VStack(spacing: 4) {
                 Text("\(lockedCount) more puzzles await")
-                    .font(.system(.title3, design: .rounded, weight: .bold))
+                    .font(Theme.display(21, relativeTo: .title3))
                     .foregroundStyle(Theme.ink)
                 Text("You've reached the end of the free levels.")
                     .font(.system(.subheadline, design: .rounded))

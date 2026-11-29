@@ -56,6 +56,12 @@ enum Theme {
         UIColor(red: 0.55, green: 0.30, blue: 0.70, alpha: 1), // purple
     ]
 
+    /// The display font (Righteous, SIL Open Font License) for titles and world names.
+    /// It has a single weight, so don't add .bold (that would fake it). Scales with Dynamic Type.
+    static func display(_ size: CGFloat, relativeTo style: Font.TextStyle) -> Font {
+        .custom("Righteous-Regular", size: size, relativeTo: style)
+    }
+
     /// Names matching `pieceColors`, for hints.
     static let pieceNames = ["blue", "orange", "purple"]
 

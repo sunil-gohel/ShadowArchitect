@@ -14,7 +14,7 @@ struct StoreView: View {
                 VStack(spacing: 22) {
                     LogoMark().frame(width: 96, height: 96).accessibilityHidden(true)
                     Text("Shadow Architect\nFull Game")
-                        .font(.system(.title, design: .rounded, weight: .bold))
+                        .font(Theme.display(30, relativeTo: .title))
                         .multilineTextAlignment(.center)
 
                     VStack(alignment: .leading, spacing: 14) {
