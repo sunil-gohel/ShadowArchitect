@@ -389,6 +389,33 @@ APP = {
     "under a minute": ("menos de un minuto", "weniger als einer Minute", "moins d'une minute", "1分未満", "menos de um minuto"),
     "🔥 %lld-day streak": ("🔥 Racha de %lld días", "🔥 %lld-Tage-Serie", "🔥 Série de %lld jours", "🔥 %lld日連続", "🔥 Sequência de %lld dias"),
 
+    # Endless mode.
+    "A new puzzle couldn't be created. Go back and try again.": ("No se pudo crear un puzle nuevo. Vuelve atrás e inténtalo de nuevo.",
+        "Es konnte kein neues Rätsel erstellt werden. Geh zurück und versuche es erneut.", "Impossible de créer une nouvelle énigme. Reviens en arrière et réessaie.",
+        "新しいパズルを作成できませんでした。戻ってもう一度お試しください。", "Não foi possível criar um novo desafio. Volte e tente de novo."),
+    "Building a new puzzle…": ("Creando un puzle nuevo…", "Neues Rätsel wird erstellt …", "Création d'une nouvelle énigme…", "新しいパズルを作成中…", "Criando um novo desafio…"),
+    "Endless": ("Sin fin", "Endlos", "Infini", "エンドレス", "Infinito"),
+    "Endless mode: unlimited new puzzles": ("Modo sin fin: puzles nuevos ilimitados", "Endlosmodus: unbegrenzt neue Rätsel",
+        "Mode infini : des énigmes nouvelles à volonté", "エンドレスモード：新しいパズルが無制限", "Modo infinito: desafios novos ilimitados"),
+    "Endless puzzles solved": ("Puzles sin fin resueltos", "Gelöste Endlos-Rätsel", "Énigmes infinies résolues", "クリアしたエンドレスパズル", "Desafios infinitos resolvidos"),
+    "Endless puzzles solved: %lld": ("Puzles sin fin resueltos: %lld", "Gelöste Endlos-Rätsel: %lld", "Énigmes infinies résolues : %lld",
+        "クリアしたエンドレスパズル：%lld", "Desafios infinitos resolvidos: %lld"),
+    "Endless · %@": ("Sin fin · %@", "Endlos · %@", "Infini · %@", "エンドレス · %@", "Infinito · %@"),
+    "Expert": ("Experto", "Experte", "Expert", "エキスパート", "Especialista"),
+    "More pieces, more turns": ("Más piezas, más giros", "Mehr Teile, mehr Drehungen", "Plus de pièces, plus de rotations", "ピースも回転も多め", "Mais peças, mais giros"),
+    "New puzzles, as many as you like": ("Puzles nuevos, todos los que quieras", "Neue Rätsel, so viele du willst", "Des énigmes nouvelles, autant que tu veux",
+        "新しいパズルを好きなだけ", "Desafios novos, quantos você quiser"),
+    "Next Puzzle": ("Siguiente puzle", "Nächstes Rätsel", "Énigme suivante", "次のパズル", "Próximo desafio"),
+    "Puzzle unavailable": ("Puzle no disponible", "Rätsel nicht verfügbar", "Énigme indisponible", "パズルを利用できません", "Desafio indisponível"),
+    "Relaxed": ("Tranquilo", "Entspannt", "Détente", "のんびり", "Tranquilo"),
+    "Short puzzles to unwind": ("Puzles cortos para relajarte", "Kurze Rätsel zum Entspannen", "Des énigmes courtes pour se détendre",
+        "気軽に遊べる短いパズル", "Desafios curtos para relaxar"),
+    "Tricky": ("Difícil", "Knifflig", "Corsé", "むずかしい", "Desafiador"),
+    "Two walls and moving suns": ("Dos paredes y soles que se mueven", "Zwei Wände und wandernde Sonnen", "Deux murs et des soleils mobiles",
+        "壁が2つと動く太陽", "Duas paredes e sóis em movimento"),
+    "Unlimited puzzles in the full game": ("Puzles ilimitados en el juego completo", "Unbegrenzt Rätsel im Vollspiel", "Des énigmes à volonté dans le jeu complet",
+        "フルゲームでパズルが無制限", "Desafios ilimitados no jogo completo"),
+
     # Built-in level tips (from the level data; the English text is the key).
     "Tap the piece, then use the arrows to slide it until its shadow fills the outline on the wall.": (
         "Toca la pieza y usa las flechas para deslizarla hasta que su sombra llene el contorno de la pared.",

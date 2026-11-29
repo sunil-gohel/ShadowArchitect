@@ -54,17 +54,10 @@ final class SceneController: NSObject {
     var onDragStep: ((Int3) -> Void)?
     /// Called when a two-finger twist should roll the selected piece (true = counterclockwise, "Roll left").
     var onTwistRoll: ((Bool) -> Void)?
-    /// Twist angle already turned into rolls during the current gesture.
-    private var twistConsumed: CGFloat = 0
-
-    // Drag-to-move state.
-    private struct Drag {
-        /// Screen-space vector of one cell along each allowed board axis.
-        var axes: [(step: Int3, screen: CGVector)]
-        /// Finger travel already turned into moves.
-        var consumed: CGVector = .zero
-    }
-    private var drag: Drag?
+    /// Turns the current twist gesture into rolls (logic and tests in ShadowCore).
+    private var twist = TwistStepper()
+    /// Turns the current drag into cell steps; nil when not dragging a piece.
+    private var drag: DragStepper?
     private var canDrag = true
     private var depthAllowed = false
     private var selectedPiece = 0
@@ -349,7 +342,8 @@ final class SceneController: NSObject {
 
     private func saveCameraPose() {
         reportCamera()
-        guard !level.id.hasPrefix(LevelGenerator.dailyIDPrefix) else { return } // a new level every day
+        // Daily and endless puzzles are one-offs: no point remembering their camera.
+        guard !level.id.hasPrefix(LevelGenerator.dailyIDPrefix), !level.id.hasPrefix(LevelGenerator.endlessIDPrefix) else { return }
         guard let data = try? JSONEncoder().encode(CameraPose(yaw: yaw, pitch: pitch, zoom: zoom)) else { return }
         UserDefaults.standard.set(data, forKey: cameraKey)
     }
@@ -395,35 +389,20 @@ final class SceneController: NSObject {
         guard let origin = arView.project(center) else { return }
         var steps = [Int3(1, 0, 0), Int3(0, 1, 0)]
         if depthAllowed { steps.append(Int3(0, 0, 1)) }
-        let axes: [(step: Int3, screen: CGVector)] = steps.compactMap { step in
+        let axes: [DragStepper.Axis] = steps.compactMap { step in
             let world = center + SIMD3(Float(step.x), Float(step.y), Float(step.z))
             guard let p = arView.project(world) else { return nil }
-            let v = CGVector(dx: p.x - origin.x, dy: p.y - origin.y)
+            let dx = Double(p.x - origin.x), dy = Double(p.y - origin.y)
             // Axes that barely move on screen (pointing at the camera) can't be dragged reliably.
-            return hypot(v.dx, v.dy) > 8 ? (step, v) : nil
+            return hypot(dx, dy) > 8 ? DragStepper.Axis(step: step, dx: dx, dy: dy) : nil
         }
-        drag = Drag(axes: axes)
+        drag = DragStepper(axes: axes)
     }
 
     /// Turns finger travel into whole-cell moves along whichever axis it follows best.
     private func continueDrag(translation t: CGPoint) {
         guard var d = drag else { return }
-        for _ in 0..<6 { // a fast flick can cover a few cells at once
-            let rx = t.x - d.consumed.dx, ry = t.y - d.consumed.dy
-            var best: (index: Int, cells: CGFloat)?
-            for (k, axis) in d.axes.enumerated() {
-                let v = axis.screen
-                let cells = (rx * v.dx + ry * v.dy) / (v.dx * v.dx + v.dy * v.dy)
-                if abs(cells) > abs(best?.cells ?? 0) { best = (k, cells) }
-            }
-            guard let b = best, abs(b.cells) >= 0.6 else { break }
-            let sign: CGFloat = b.cells > 0 ? 1 : -1
-            let axis = d.axes[b.index]
-            d.consumed.dx += axis.screen.dx * sign
-            d.consumed.dy += axis.screen.dy * sign
-            let s = Int(sign)
-            onDragStep?(Int3(axis.step.x * s, axis.step.y * s, axis.step.z * s))
-        }
+        for step in d.steps(translationX: Double(t.x), translationY: Double(t.y)) { onDragStep?(step) }
         drag = d
     }
 
@@ -463,20 +442,13 @@ final class SceneController: NSObject {
     @objc private func handleTwist(_ g: UIRotationGestureRecognizer) {
         switch g.state {
         case .began:
-            twistConsumed = 0
+            twist = TwistStepper()
         case .changed:
             guard canDrag else { return }
-            let quarter = CGFloat.pi / 2, trigger = CGFloat.pi * 0.3
-            while g.rotation - twistConsumed >= trigger {
-                twistConsumed += quarter
-                onTwistRoll?(false) // clockwise on screen = "Roll right"
-            }
-            while g.rotation - twistConsumed <= -trigger {
-                twistConsumed -= quarter
-                onTwistRoll?(true)  // counterclockwise = "Roll left"
-            }
+            // true = counterclockwise ("Roll left"), false = clockwise ("Roll right").
+            for left in twist.rolls(rotation: Double(g.rotation)) { onTwistRoll?(left) }
         default:
-            twistConsumed = 0
+            twist = TwistStepper()
         }
     }
 

@@ -24,6 +24,7 @@ struct LevelSelectView: View {
                     ForEach(LevelCatalog.worlds) { world in
                         section(world)
                     }
+                    EndlessSection()
                 }
                 .padding()
                 .frame(maxWidth: 720)
@@ -210,5 +211,77 @@ private struct FullGameBanner: View {
         if wholeWorld { return String(localized: "\(levels.count) puzzles · \(world.displaySubtitle)") }
         guard let first = levels.first?.index, let last = levels.last?.index else { return "" }
         return String(localized: "Levels \(first)–\(last)")
+    }
+}
+
+/// Endless mode at the end of the level list: three difficulties, or an unlock card.
+private struct EndlessSection: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Label("Endless", systemImage: "infinity")
+                    .font(Theme.display(21, relativeTo: .title3))
+                    .foregroundStyle(Theme.ink)
+                Text("New puzzles, as many as you like")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.secondaryText)
+            }
+            if model.endlessAvailable {
+                ForEach(LevelGenerator.Difficulty.allCases, id: \.self) { difficulty in
+                    Button {
+                        model.openEndless(difficulty)
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: ["leaf.fill", "puzzlepiece.fill", "flame.fill"][difficulty.rawValue])
+                                .foregroundStyle(Theme.accent)
+                                .frame(width: 28)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(difficulty.title)
+                                    .font(.system(.headline, design: .rounded))
+                                    .foregroundStyle(Theme.ink)
+                                Text(difficulty.summary)
+                                    .font(.system(.caption, design: .rounded))
+                                    .foregroundStyle(Theme.secondaryText)
+                            }
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(Theme.secondaryText)
+                        }
+                        .padding(14)
+                        .background(Theme.surface.opacity(0.7), in: .rect(cornerRadius: 16))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isButton)
+                }
+            } else {
+                Button {
+                    model.showStore = true
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "lock.fill").foregroundStyle(Theme.secondaryText).frame(width: 28)
+                        Text("Unlimited puzzles in the full game")
+                            .font(.system(.headline, design: .rounded))
+                            .foregroundStyle(Theme.ink)
+                            .multilineTextAlignment(.leading)
+                        Spacer(minLength: 0)
+                        Text("Unlock")
+                            .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .background(Theme.accentFill, in: .capsule)
+                    }
+                    .padding(14)
+                    .background(Theme.surface.opacity(0.7), in: .rect(cornerRadius: 18))
+                    .overlay(RoundedRectangle(cornerRadius: 18).stroke(Theme.accent.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])))
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens the store")
+            }
+        }
     }
 }

@@ -34,6 +34,7 @@ struct StatsView: View {
                         LazyVGrid(columns: columns, spacing: 12) {
                             StatTile(value: s.totalMoves.formatted(), label: "Moves made", icon: "hand.draw.fill")
                             StatTile(value: s.totalSolves.formatted(), label: "Puzzles solved (with replays)", icon: "checkmark.seal.fill")
+                            StatTile(value: s.endlessSolved.formatted(), label: "Endless puzzles solved", icon: "infinity")
                         }
                     }
 

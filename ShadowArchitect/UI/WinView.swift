@@ -56,7 +56,24 @@ struct WinView: View {
             }
 
             VStack(spacing: 10) {
-                if level.isDaily {
+                if level.isEndless {
+                    Text("Endless puzzles solved: \(app.endlessSolved)")
+                        .font(.system(.subheadline, design: .rounded))
+                        .foregroundStyle(Theme.secondaryText)
+                    Button {
+                        app.nextEndless(after: level)
+                    } label: {
+                        Label("Next Puzzle", systemImage: "infinity")
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .keyboardShortcut(.defaultAction)
+                    Button {
+                        app.path = []
+                    } label: {
+                        Label("Home", systemImage: "house.fill")
+                    }
+                    .buttonStyle(SecondaryButtonStyle())
+                } else if level.isDaily {
                     VStack(spacing: 6) {
                         Label("\(app.dailyStreak)-day streak", systemImage: "flame.fill")
                             .font(.system(.headline, design: .rounded))

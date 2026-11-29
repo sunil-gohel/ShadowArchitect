@@ -22,6 +22,7 @@ struct StoreView: View {
                                 text: "Unlock all \(app.levels.count) levels (\(app.levels.count - UnlockPolicy.freeLevelCount) more puzzles)")
                         Feature(icon: "sun.max.fill", text: "World 3 · Dusk: puzzles where you move the sun")
                         Feature(icon: "square.split.2x1.fill", text: "World 4 · Twin Suns: two walls, two shadows")
+                        Feature(icon: "infinity", text: "Endless mode: unlimited new puzzles")
                         Feature(icon: "checkmark.seal.fill", text: "One-time purchase. No ads, no subscription.")
                     }
                     .frame(maxWidth: 420, alignment: .leading)

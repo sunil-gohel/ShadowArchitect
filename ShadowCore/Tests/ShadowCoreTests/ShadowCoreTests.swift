@@ -316,3 +316,89 @@ import Testing
         #expect(r.aliveThrough == "2026-11-30")
     }
 }
+
+@Suite struct EndlessTests {
+    @Test func sameSeedSamePuzzle() throws {
+        let a = try #require(LevelGenerator.endless(seed: 42, difficulty: .tricky))
+        let b = try #require(LevelGenerator.endless(seed: 42, difficulty: .tricky))
+        #expect(a == b)
+        #expect(a.id == "endless-1-42")
+    }
+
+    /// Every difficulty produces puzzles that start unsolved and can be solved within par.
+    @Test func puzzlesAreSolvable() throws {
+        for difficulty in LevelGenerator.Difficulty.allCases {
+            for seed in UInt64(1)...6 {
+                let level = try #require(LevelGenerator.endless(seed: seed, difficulty: difficulty),
+                                         "no puzzle for \(difficulty) seed \(seed)")
+                var state = PuzzleState(level: level)
+                #expect(!state.isSolved)
+                let moves = try #require(Solver.solution(for: level))
+                #expect(moves.count <= level.par)
+                for m in moves { _ = state.apply(m) }
+                #expect(state.isSolved, "\(difficulty) seed \(seed)")
+            }
+        }
+    }
+}
+
+@Suite struct ProgressMergeTests {
+    @Test func bestStarsWinAndNothingIsLost() {
+        let merged = ProgressMerge.stars(local: ["1-1": 3, "1-2": 1], remote: ["1-2": 2, "1-3": 1])
+        #expect(merged == ["1-1": 3, "1-2": 2, "1-3": 1])
+    }
+
+    @Test func countersTakeTheLarger() {
+        #expect(ProgressMerge.counter(local: 40, remote: 55) == 55)
+        #expect(ProgressMerge.counter(local: 70, remote: 55) == 70)
+    }
+
+    @Test func resetRules() {
+        #expect(ProgressMerge.reset(remoteResetAt: 0, lastSeen: nil) == .none)
+        // First sync: adopt an old reset without wiping this device's progress.
+        #expect(ProgressMerge.reset(remoteResetAt: 100, lastSeen: nil) == .adopt(100))
+        // A newer reset from another device wipes; an already-seen one doesn't.
+        #expect(ProgressMerge.reset(remoteResetAt: 200, lastSeen: 100) == .wipe(200))
+        #expect(ProgressMerge.reset(remoteResetAt: 100, lastSeen: 100) == .none)
+    }
+}
+
+@Suite struct ProgressSummaryTests {
+    @Test func countsParAndPerfectWorlds() throws {
+        let levels = try LevelCatalog.loadBundled()
+        var stars: [String: Int] = [:]
+        for l in levels where l.world == 1 { stars[l.id] = 3 }     // world 1 perfect
+        stars[levels.first { $0.world == 2 }!.id] = 2               // one world-2 level, 2 stars
+        stars["daily-2026-11-28"] = 3                               // not a pack level: ignored
+        let s = ProgressSummary(levels: levels, stars: stars)
+        #expect(s.levelsSolved == 16)
+        #expect(s.atPar == 15)
+        #expect(s.perfectWorlds == [1])
+        #expect(s.totalStars == 47)
+    }
+}
+
+@Suite struct GestureStepperTests {
+    @Test func dragFollowsTheClosestAxis() {
+        // x moves 40pt right per cell, y moves 40pt up per cell (screen y grows downward).
+        var d = DragStepper(axes: [.init(step: Int3(1, 0, 0), dx: 40, dy: 0),
+                                   .init(step: Int3(0, 1, 0), dx: 0, dy: -40)])
+        #expect(d.steps(translationX: 20, translationY: 0).isEmpty)          // half a cell: nothing yet
+        #expect(d.steps(translationX: 30, translationY: 4) == [Int3(1, 0, 0)])
+        #expect(d.steps(translationX: 40, translationY: -60) == [Int3(0, 1, 0)])
+    }
+
+    @Test func fastFlickCoversSeveralCells() {
+        var d = DragStepper(axes: [.init(step: Int3(1, 0, 0), dx: 40, dy: 0)])
+        #expect(d.steps(translationX: -130, translationY: 0) == [Int3(-1, 0, 0), Int3(-1, 0, 0), Int3(-1, 0, 0)])
+    }
+
+    @Test func twistRollsWithSlack() {
+        var t = TwistStepper()
+        #expect(t.rolls(rotation: 0.8).isEmpty)                 // ~46°: below the 54° trigger
+        #expect(t.rolls(rotation: 1.0) == [false])              // ~57° clockwise: roll right
+        #expect(t.rolls(rotation: 0.9).isEmpty)                 // easing back a little: no flip
+        #expect(t.rolls(rotation: 0.0) == [true])               // back to start: undo it
+        #expect(t.rolls(rotation: -1.0) == [true])              // counterclockwise: roll left
+    }
+}

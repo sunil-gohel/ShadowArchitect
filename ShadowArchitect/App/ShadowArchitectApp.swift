@@ -20,6 +20,7 @@ enum Route: Hashable {
     case levels
     case game(levelID: String)
     case daily(day: String)
+    case endless(difficulty: Int, seed: UInt64)
 }
 
 /// The player's choice in Settings → Appearance.
@@ -74,6 +75,8 @@ struct RootView: View {
                         }
                     case let .daily(day):
                         DailyGameView(day: day)
+                    case let .endless(difficulty, seed):
+                        EndlessGameView(difficulty: LevelGenerator.Difficulty(rawValue: difficulty) ?? .relaxed, seed: seed)
                     }
                 }
         }
@@ -123,6 +126,34 @@ struct DailyGameView: View {
         .background(Theme.paper.ignoresSafeArea())
         .task {
             level = await model.dailyLevel(for: day)
+            failed = level == nil
+        }
+    }
+}
+
+/// Generates an endless-mode puzzle, then shows it.
+struct EndlessGameView: View {
+    let difficulty: LevelGenerator.Difficulty
+    let seed: UInt64
+    @State private var level: Level?
+    @State private var failed = false
+
+    var body: some View {
+        Group {
+            if let level {
+                GameView(level: level).id(level.id)
+            } else if failed {
+                ContentUnavailableView("Puzzle unavailable", systemImage: "infinity",
+                                       description: Text("A new puzzle couldn't be created. Go back and try again."))
+            } else {
+                ProgressView("Building a new puzzle…")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .background(Theme.paper.ignoresSafeArea())
+        .task(id: seed) {
+            let (d, s) = (difficulty, seed)
+            level = await Task.detached(priority: .userInitiated) { LevelGenerator.endless(seed: s, difficulty: d) }.value
             failed = level == nil
         }
     }

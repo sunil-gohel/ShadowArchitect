@@ -27,6 +27,9 @@ final class AppModel {
     private(set) var totalSolves: Int
     private static let movesKey = "stats.totalMoves"
     private static let solvesKey = "stats.totalSolves"
+    /// Endless-mode puzzles solved (all difficulties).
+    private(set) var endlessSolved: Int
+    private static let endlessKey = "stats.endlessSolved"
 
     init(defaults: UserDefaults = .standard) {
         self.levels = (try? LevelCatalog.loadBundled()) ?? []
@@ -36,6 +39,7 @@ final class AppModel {
         self.dailyCompleted = Set(defaults.stringArray(forKey: Self.dailyKey) ?? [])
         self.totalMoves = defaults.integer(forKey: Self.movesKey)
         self.totalSolves = defaults.integer(forKey: Self.solvesKey)
+        self.endlessSolved = defaults.integer(forKey: Self.endlessKey)
         startCloudSync()
     }
 
@@ -54,7 +58,7 @@ final class AppModel {
     }
 
     func next(after level: Level) -> Level? {
-        guard !level.isDaily else { return nil }
+        guard !level.isDaily && !level.isEndless else { return nil }
         return levels.first { $0.number == level.number + 1 }
     }
 
@@ -112,6 +116,22 @@ final class AppModel {
         return level
     }
 
+    // MARK: - Endless mode
+
+    /// Endless mode comes with the full game.
+    var endlessAvailable: Bool { store.isPurchased }
+
+    func openEndless(_ difficulty: LevelGenerator.Difficulty) {
+        path.append(.endless(difficulty: difficulty.rawValue, seed: UInt64.random(in: 1...UInt64(UInt32.max))))
+    }
+
+    /// Replaces the solved endless puzzle with a new one of the same difficulty.
+    func nextEndless(after level: Level) {
+        guard let difficulty = level.endlessDifficulty else { return }
+        if !path.isEmpty { path.removeLast() }
+        openEndless(difficulty)
+    }
+
     func openDaily() {
         path.append(.daily(day: todayKey))
     }
@@ -130,7 +150,10 @@ final class AppModel {
     func recordCompletion(_ level: Level, stars earned: Int) {
         totalSolves += 1
         defaults.set(totalSolves, forKey: Self.solvesKey)
-        if level.isDaily {
+        if level.isEndless {
+            endlessSolved += 1
+            defaults.set(endlessSolved, forKey: Self.endlessKey)
+        } else if level.isDaily {
             dailyCompleted.insert(String(level.id.dropFirst(LevelGenerator.dailyIDPrefix.count)))
             defaults.set(Array(dailyCompleted), forKey: Self.dailyKey)
         } else {
@@ -159,6 +182,8 @@ final class AppModel {
     private func wipeLocalProgress() {
         totalMoves = 0
         totalSolves = 0
+        endlessSolved = 0
+        defaults.removeObject(forKey: Self.endlessKey)
         defaults.removeObject(forKey: Self.movesKey)
         defaults.removeObject(forKey: Self.solvesKey)
         stars = [:]
@@ -199,6 +224,32 @@ enum ProgressStore {
 
 extension Level {
     var isDaily: Bool { id.hasPrefix(LevelGenerator.dailyIDPrefix) }
+    var isEndless: Bool { id.hasPrefix(LevelGenerator.endlessIDPrefix) }
+
+    /// From an id like "endless-1-12345".
+    var endlessDifficulty: LevelGenerator.Difficulty? {
+        guard isEndless else { return nil }
+        let rest = id.dropFirst(LevelGenerator.endlessIDPrefix.count)
+        return rest.split(separator: "-").first.flatMap { Int($0) }.flatMap(LevelGenerator.Difficulty.init(rawValue:))
+    }
+}
+
+extension LevelGenerator.Difficulty {
+    var title: String {
+        switch self {
+        case .relaxed: String(localized: "Relaxed")
+        case .tricky: String(localized: "Tricky")
+        case .expert: String(localized: "Expert")
+        }
+    }
+
+    var summary: String {
+        switch self {
+        case .relaxed: String(localized: "Short puzzles to unwind")
+        case .tricky: String(localized: "More pieces, more turns")
+        case .expert: String(localized: "Two walls and moving suns")
+        }
+    }
 }
 
 // MARK: - iCloud sync
@@ -214,6 +265,7 @@ extension AppModel {
         static let resetAt = "cloud.resetAt"
         static let totalMoves = "cloud.totalMoves"
         static let totalSolves = "cloud.totalSolves"
+        static let endlessSolved = "cloud.endlessSolved"
         /// Local only: the last reset time this device has applied.
         static let lastResetSeen = "sync.lastResetSeen"
     }
@@ -231,21 +283,20 @@ extension AppModel {
         let kv = NSUbiquitousKeyValueStore.default
 
         // A reset made on another device since we last looked.
-        let remoteReset = kv.double(forKey: CloudKey.resetAt)
-        if remoteReset > 0 {
-            if defaults.object(forKey: CloudKey.lastResetSeen) == nil {
-                // First sync on this device: adopt the old reset without wiping what's here.
-                defaults.set(remoteReset, forKey: CloudKey.lastResetSeen)
-            } else if remoteReset > defaults.double(forKey: CloudKey.lastResetSeen) {
-                wipeLocalProgress()
-                defaults.set(remoteReset, forKey: CloudKey.lastResetSeen)
-            }
+        let lastSeen = defaults.object(forKey: CloudKey.lastResetSeen) as? Double
+        switch ProgressMerge.reset(remoteResetAt: kv.double(forKey: CloudKey.resetAt), lastSeen: lastSeen) {
+        case .none: break
+        case let .adopt(time):
+            defaults.set(time, forKey: CloudKey.lastResetSeen)
+        case let .wipe(time):
+            wipeLocalProgress()
+            defaults.set(time, forKey: CloudKey.lastResetSeen)
         }
 
         var merged = stars
         if let data = kv.data(forKey: CloudKey.stars),
            let remote = try? JSONDecoder().decode([String: Int].self, from: data) {
-            for (id, s) in remote { merged[id] = max(merged[id] ?? 0, s) }
+            merged = ProgressMerge.stars(local: stars, remote: remote)
         }
         if merged != stars {
             stars = merged
@@ -259,10 +310,12 @@ extension AppModel {
         }
 
         // Lifetime counters: the larger value wins (each device only ever adds).
-        let moves = max(totalMoves, Int(kv.longLong(forKey: CloudKey.totalMoves)))
+        let moves = ProgressMerge.counter(local: totalMoves, remote: Int(kv.longLong(forKey: CloudKey.totalMoves)))
         if moves != totalMoves { totalMoves = moves; defaults.set(moves, forKey: Self.movesKey) }
-        let solves = max(totalSolves, Int(kv.longLong(forKey: CloudKey.totalSolves)))
+        let solves = ProgressMerge.counter(local: totalSolves, remote: Int(kv.longLong(forKey: CloudKey.totalSolves)))
         if solves != totalSolves { totalSolves = solves; defaults.set(solves, forKey: Self.solvesKey) }
+        let endless = ProgressMerge.counter(local: endlessSolved, remote: Int(kv.longLong(forKey: CloudKey.endlessSolved)))
+        if endless != endlessSolved { endlessSolved = endless; defaults.set(endless, forKey: Self.endlessKey) }
 
         if kv.bool(forKey: CloudKey.tutorialDone) {
             defaults.set(true, forKey: TutorialStep.doneKey)
@@ -277,6 +330,7 @@ extension AppModel {
         kv.set(Array(dailyCompleted).sorted(), forKey: CloudKey.daily)
         kv.set(Int64(totalMoves), forKey: CloudKey.totalMoves)
         kv.set(Int64(totalSolves), forKey: CloudKey.totalSolves)
+        kv.set(Int64(endlessSolved), forKey: CloudKey.endlessSolved)
         kv.set(defaults.bool(forKey: TutorialStep.doneKey), forKey: CloudKey.tutorialDone)
         updateWidget()
         rescheduleReminders()
@@ -336,6 +390,7 @@ extension AppModel {
         var dailiesSolved: Int
         var totalMoves: Int
         var totalSolves: Int
+        var endlessSolved: Int
         var perWorld: [(world: WorldInfo, solved: Int, total: Int, stars: Int)]
     }
 
@@ -344,16 +399,14 @@ extension AppModel {
             let ls = levels(inWorld: w.number)
             return (w, ls.filter { stars[$0.id] != nil }.count, ls.count, ls.compactMap { stars[$0.id] }.reduce(0, +))
         }
-        let perfect = LevelCatalog.worlds.map(\.number).filter { w in
-            let ls = levels(inWorld: w)
-            return !ls.isEmpty && ls.allSatisfy { stars[$0.id] == 3 }
-        }
+        let summary = ProgressSummary(levels: levels, stars: stars)
         let current = dailyStreak
-        return Stats(levelsSolved: stars.count, levelsTotal: levels.count, stars: totalStars, maxStars: maxStars,
-                     atPar: stars.values.filter { $0 == 3 }.count, perfectWorlds: perfect,
+        return Stats(levelsSolved: summary.levelsSolved, levelsTotal: levels.count, stars: summary.totalStars, maxStars: maxStars,
+                     atPar: summary.atPar, perfectWorlds: summary.perfectWorlds,
                      currentStreak: current,
                      bestStreak: max(current, DailyStreak.longest(solvedDays: dailyCompleted)),
                      dailiesSolved: dailyCompleted.count, totalMoves: totalMoves, totalSolves: totalSolves,
+                     endlessSolved: endlessSolved,
                      perWorld: perWorld)
     }
 }

@@ -330,3 +330,34 @@ extension LevelGenerator {
         return level
     }
 }
+
+// MARK: - Endless mode
+
+extension LevelGenerator {
+    public static let endlessIDPrefix = "endless-"
+
+    /// Endless-mode difficulty: which world rules and level sizes puzzles are drawn from.
+    public enum Difficulty: Int, CaseIterable, Sendable {
+        case relaxed, tricky, expert
+
+        /// (world, level index) settings a puzzle can borrow; every world's rules may appear.
+        var pool: [(world: Int, index: Int)] {
+            switch self {
+            case .relaxed: [(1, 6), (1, 9), (1, 12), (2, 3), (2, 5), (3, 3), (4, 2)]
+            case .tricky: [(1, 13), (1, 15), (2, 8), (2, 10), (3, 6), (3, 8), (4, 5), (4, 7)]
+            case .expert: [(2, 12), (2, 14), (2, 15), (3, 11), (3, 14), (4, 10), (4, 13), (4, 15)]
+            }
+        }
+    }
+
+    /// A fresh puzzle for endless mode; the same seed always gives the same puzzle.
+    public static func endless(seed: UInt64, difficulty: Difficulty) -> Level? {
+        var rng = SplitMix64(state: 0xE7D1_E550_0000_0000 ^ (seed &* 0x9E37_79B9_7F4A_7C15) ^ UInt64(difficulty.rawValue))
+        let pick = difficulty.pool[Int(rng.next() % UInt64(difficulty.pool.count))]
+        guard var level = generate(world: pick.world, index: pick.index, number: 0, rng: &rng) else { return nil }
+        level.id = "\(endlessIDPrefix)\(difficulty.rawValue)-\(seed)"
+        level.name = "Endless"
+        level.hint = nil
+        return level
+    }
+}
