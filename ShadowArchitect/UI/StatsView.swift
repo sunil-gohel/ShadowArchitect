@@ -61,7 +61,7 @@ struct StatsView: View {
         }
     }
 
-    private func section(_ title: String, @ViewBuilder content: () -> some View) -> some View {
+    private func section(_ title: LocalizedStringKey, @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title)
                 .font(.system(.headline, design: .rounded))
@@ -74,7 +74,7 @@ struct StatsView: View {
 
 private struct StatTile: View {
     let value: String
-    let label: String
+    let label: LocalizedStringKey
     let icon: String
 
     var body: some View {
@@ -97,7 +97,7 @@ private struct StatTile: View {
         .padding(14)
         .background(Theme.surface.opacity(0.7), in: .rect(cornerRadius: 16))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(label): \(value)")
+        .accessibilityLabel(Text(label) + Text(verbatim: ": \(value)"))
     }
 }
 
@@ -118,7 +118,7 @@ private struct WorldRow: View {
                         .foregroundStyle(Theme.ink)
                 )
             VStack(alignment: .leading, spacing: 2) {
-                Text(world.name)
+                Text(world.displayName)
                     .font(.system(.subheadline, design: .rounded, weight: .semibold))
                     .foregroundStyle(Theme.ink)
                 Text("\(solved)/\(total) solved")
@@ -134,6 +134,8 @@ private struct WorldRow: View {
         .padding(12)
         .background(Theme.surface.opacity(0.7), in: .rect(cornerRadius: 16))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("World \(world.number), \(world.name): \(solved) of \(total) solved, \(stars) of \(total * 3) stars\(perfect ? ", perfect" : "")")
+        .accessibilityLabel(perfect
+            ? String(localized: "World \(world.number), \(world.displayName): \(solved) of \(total) solved, \(stars) of \(total * 3) stars, perfect")
+            : String(localized: "World \(world.number), \(world.displayName): \(solved) of \(total) solved, \(stars) of \(total * 3) stars"))
     }
 }

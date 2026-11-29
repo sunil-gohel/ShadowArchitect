@@ -22,11 +22,11 @@ enum AppLinks {
 
 enum DailyShare {
     static func text(level: Level, moves: Int, stars: Int, streak: Int) -> String {
-        var lines = ["Shadow Architect · Daily \(dateLabel(level))"]
+        var lines = [String(localized: "Shadow Architect · Daily \(dateLabel(level))")]
         lines.append(String(repeating: "⭐", count: stars) + String(repeating: "☆", count: max(0, 3 - stars))
-                     + " \(moves) moves (par \(level.par))")
+                     + " " + String(localized: "\(moves) moves (par \(level.par))"))
         if streak > 0 {
-            lines.append("🔥 \(streak)-day streak")
+            lines.append(String(localized: "🔥 \(streak)-day streak"))
         }
         // The target shadow is shown to everyone who opens the puzzle, so it doesn't give the solution away.
         if let target = level.targetMasks().first {

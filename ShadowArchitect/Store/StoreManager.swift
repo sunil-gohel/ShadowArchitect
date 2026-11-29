@@ -56,7 +56,7 @@ final class StoreManager {
         if product != nil {
             await purchase()
         } else {
-            message = "The App Store isn't available right now. Check your connection and try again."
+            message = String(localized: "The App Store isn't available right now. Check your connection and try again.")
         }
     }
 
@@ -80,19 +80,19 @@ final class StoreManager {
                 if case let .verified(t) = verification {
                     await t.finish()
                     isPurchased = true
-                    message = "Thank you! All levels are unlocked."
+                    message = String(localized: "Thank you! All levels are unlocked.")
                 } else {
-                    message = "The purchase could not be verified."
+                    message = String(localized: "The purchase could not be verified.")
                 }
             case .pending:
-                message = "Your purchase is pending approval."
+                message = String(localized: "Your purchase is pending approval.")
             case .userCancelled:
                 break
             @unknown default:
                 break
             }
         } catch {
-            message = "Purchase failed: \(error.localizedDescription)"
+            message = String(localized: "Purchase failed: \(error.localizedDescription)")
         }
     }
 
@@ -102,11 +102,11 @@ final class StoreManager {
         do {
             try await AppStore.sync()
         } catch {
-            message = "Restore failed: \(error.localizedDescription)"
+            message = String(localized: "Restore failed: \(error.localizedDescription)")
             return
         }
         await refreshEntitlements()
-        message = isPurchased ? "Your purchase has been restored." : "No previous purchase was found for this Apple Account."
+        message = isPurchased ? String(localized: "Your purchase has been restored.") : String(localized: "No previous purchase was found for this Apple Account.")
     }
 
     private func handle(_ result: VerificationResult<Transaction>) async {

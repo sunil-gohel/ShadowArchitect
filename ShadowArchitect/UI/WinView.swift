@@ -62,8 +62,8 @@ struct WinView: View {
                             .font(.system(.headline, design: .rounded))
                             .foregroundStyle(Theme.accentText)
                         Label(app.streakInfo.protectionReady
-                              ? "Miss a day? Your streak is protected once a week."
-                              : "Streak protection used — it's back within a week.",
+                              ? String(localized: "Miss a day? Your streak is protected once a week.")
+                              : String(localized: "Streak protection used — it's back within a week."),
                               systemImage: "shield.fill")
                             .font(.system(.footnote, design: .rounded))
                             .foregroundStyle(Theme.secondaryText)
@@ -97,6 +97,7 @@ struct WinView: View {
                             Label("Next Level", systemImage: "arrow.right")
                         }
                         .buttonStyle(PrimaryButtonStyle())
+                        .keyboardShortcut(.defaultAction) // Return
                     }
                 } else {
                     Text("You finished every level. Thanks for playing!")
@@ -183,10 +184,10 @@ private struct UpsellCard: View {
                                     .foregroundStyle(Theme.ink)
                             )
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(world.name)
+                            Text(world.displayName)
                                 .font(.system(.headline, design: .rounded))
                                 .foregroundStyle(Theme.ink)
-                            Text(world.subtitle)
+                            Text(world.displaySubtitle)
                                 .font(.system(.caption, design: .rounded))
                                 .foregroundStyle(Theme.secondaryText)
                         }

@@ -86,9 +86,10 @@ final class AppModel {
         let cal = Calendar.current
         let midnight = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: now))!
         let minutes = Int(midnight.timeIntervalSince(now) / 60)
-        if minutes < 1 { return "under a minute" }
-        let h = minutes / 60, m = minutes % 60
-        return h > 0 ? "\(h)h \(m)m" : "\(m)m"
+        if minutes < 1 { return String(localized: "under a minute") }
+        // Localized short form, e.g. "6h 12m" (English), "6 h 12 min" (German).
+        return Duration.seconds(minutes * 60)
+            .formatted(.units(allowed: [.hours, .minutes], width: .narrow))
     }
 
     static func dayKey(_ date: Date) -> String {

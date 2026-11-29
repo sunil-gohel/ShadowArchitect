@@ -5,46 +5,56 @@ import SwiftUI
 /// 1. which piece (or the sun) to work on, 2. the exact next move shown as a ghost, 3. the full solution.
 enum HintText {
     static func general(_ move: Move, pieceCount: Int, remaining: Int) -> String {
-        let away = remaining == 1 ? "You're one move away." : "You're \(remaining) moves from a solution."
-        switch move {
+        let away = remaining == 1
+            ? String(localized: "You're one move away.")
+            : String(localized: "You're \(remaining) moves from a solution.")
+        let start: String = switch move {
         case let .translate(piece, _):
-            return "Start by sliding \(name(piece, pieceCount)). \(away)"
+            String(localized: "Start by sliding \(name(piece, pieceCount)).")
         case let .rotate(piece, _, _):
-            return "Start by turning \(name(piece, pieceCount)). \(away)"
+            String(localized: "Start by turning \(name(piece, pieceCount)).")
         case .cycleLight:
-            return "Start with the sun: try a different angle. \(away)"
+            String(localized: "Start with the sun: try a different angle.")
         }
+        return start + " " + away
     }
 
     static func exact(_ move: Move, pieceCount: Int) -> String {
         switch move {
         case let .translate(piece, by):
-            return "Slide \(name(piece, pieceCount)) \(direction(by)). The see-through piece shows where it goes."
+            let p = name(piece, pieceCount)
+            let action: String
+            if by.x < 0 { action = String(localized: "Slide \(p) left.") }
+            else if by.x > 0 { action = String(localized: "Slide \(p) right.") }
+            else if by.y > 0 { action = String(localized: "Slide \(p) up.") }
+            else if by.y < 0 { action = String(localized: "Slide \(p) down.") }
+            else if by.z < 0 { action = String(localized: "Slide \(p) toward the back wall.") }
+            else { action = String(localized: "Slide \(p) toward you.") }
+            return action + " " + String(localized: "The see-through piece shows where it goes.")
         case let .rotate(piece, axis, positive):
-            let verb = switch (axis, positive) {
-            case (.x, true): "Tip \(name(piece, pieceCount)) backward"
-            case (.x, false): "Tip \(name(piece, pieceCount)) forward"
-            case (.y, true): "Spin \(name(piece, pieceCount)) left"
-            case (.y, false): "Spin \(name(piece, pieceCount)) right"
-            case (.z, true): "Roll \(name(piece, pieceCount)) left"
-            case (.z, false): "Roll \(name(piece, pieceCount)) right"
+            let p = name(piece, pieceCount)
+            let action: String = switch (axis, positive) {
+            case (.x, true): String(localized: "Tip \(p) backward.")
+            case (.x, false): String(localized: "Tip \(p) forward.")
+            case (.y, true): String(localized: "Spin \(p) left.")
+            case (.y, false): String(localized: "Spin \(p) right.")
+            case (.z, true): String(localized: "Roll \(p) left.")
+            case (.z, false): String(localized: "Roll \(p) right.")
             }
-            return "\(verb). The see-through piece shows the result."
+            return action + " " + String(localized: "The see-through piece shows the result.")
         case .cycleLight:
-            return "Tap the sun button to change the light's angle."
+            return String(localized: "Tap the sun button to change the light's angle.")
         }
     }
 
+    /// "the piece", or "the blue piece" when there are several (whole phrases, for translation).
     private static func name(_ piece: Int, _ count: Int) -> String {
-        count == 1 ? "the piece" : "the \(Theme.pieceNames[piece % Theme.pieceNames.count]) piece"
-    }
-
-    private static func direction(_ d: Int3) -> String {
-        if d.x < 0 { return "left" }
-        if d.x > 0 { return "right" }
-        if d.y > 0 { return "up" }
-        if d.y < 0 { return "down" }
-        return d.z < 0 ? "toward the back wall" : "toward you"
+        if count == 1 { return String(localized: "the piece") }
+        switch piece % 3 {
+        case 0: return String(localized: "the blue piece")
+        case 1: return String(localized: "the orange piece")
+        default: return String(localized: "the purple piece")
+        }
     }
 }
 
@@ -86,7 +96,7 @@ struct HintCard: View {
                         .font(.system(.caption, design: .rounded))
                         .foregroundStyle(Theme.secondaryText)
                     Spacer()
-                    Button(step == 1 ? "Show Next Move" : "Watch Solution",
+                    Button(step == 1 ? String(localized: "Show Next Move") : String(localized: "Watch Solution"),
                            action: step == 1 ? nextHint : watchSolution)
                         .font(.system(.subheadline, design: .rounded, weight: .semibold))
                         .padding(.horizontal, 14)

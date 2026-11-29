@@ -43,10 +43,10 @@ enum Reminders {
             guard let fire = cal.date(byAdding: .minute, value: minutes, to: day), fire > now else { continue }
 
             let content = UNMutableNotificationContent()
-            content.title = "Today's puzzle is ready"
+            content.title = String(localized: "Today's puzzle is ready")
             content.body = streak > 0 && offset <= 1
-                ? "Keep your \(streak)-day streak going 🔥"
-                : "A new shadow puzzle is waiting for you."
+                ? String(localized: "Keep your \(streak)-day streak going 🔥")
+                : String(localized: "A new shadow puzzle is waiting for you.")
             content.sound = .default
             let parts = cal.dateComponents([.year, .month, .day, .hour, .minute], from: fire)
             let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)

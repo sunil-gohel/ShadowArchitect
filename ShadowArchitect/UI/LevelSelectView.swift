@@ -50,9 +50,9 @@ struct LevelSelectView: View {
                 : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
             header {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("World \(world.number) · \(world.name)")
+                    Text("World \(world.number) · \(world.displayName)")
                         .font(Theme.display(21, relativeTo: .title3))
-                    Text(world.subtitle)
+                    Text(world.displaySubtitle)
                         .font(.subheadline)
                         .foregroundStyle(Theme.secondaryText)
                 }
@@ -149,9 +149,11 @@ private struct LevelTile: View {
 
     private var accessibilityText: String {
         switch state {
-        case .unlocked: isNext ? "Level \(level.index), next to play" : "Level \(level.index), \(stars) stars"
-        case .needsPrevious: "Level \(level.index), locked. Finish the previous level first."
-        case .needsPurchase: "Level \(level.index), part of the full game"
+        case .unlocked: isNext
+            ? String(localized: "Level \(level.index), next to play")
+            : String(localized: "Level \(level.index), \(stars) stars")
+        case .needsPrevious: String(localized: "Level \(level.index), locked. Finish the previous level first.")
+        case .needsPurchase: String(localized: "Level \(level.index), part of the full game")
         }
     }
 }
@@ -174,7 +176,7 @@ private struct FullGameBanner: View {
                     .frame(width: badge, height: badge)
                     .overlay(Image(systemName: "lock.fill").font(.title3).foregroundStyle(Theme.secondaryText))
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(wholeWorld ? "Part of the full game" : "\(levels.count) more levels in the full game")
+                    Text(wholeWorld ? String(localized: "Part of the full game") : String(localized: "\(levels.count) more levels in the full game"))
                         .font(.system(.headline, design: .rounded))
                         .foregroundStyle(Theme.ink)
                     Text(detail)
@@ -183,7 +185,7 @@ private struct FullGameBanner: View {
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
-                Text(price.map { "Unlock · \($0)" } ?? "Unlock")
+                Text(price.map { String(localized: "Unlock · \($0)") } ?? String(localized: "Unlock"))
                     .font(.system(.subheadline, design: .rounded, weight: .semibold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)
@@ -198,15 +200,15 @@ private struct FullGameBanner: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(wholeWorld
-            ? "World \(world.number), \(world.name), part of the full game. \(levels.count) levels."
-            : "\(levels.count) more World \(world.number) levels in the full game.")
+            ? String(localized: "World \(world.number), \(world.displayName), part of the full game. \(levels.count) levels.")
+            : String(localized: "\(levels.count) more World \(world.number) levels in the full game."))
         .accessibilityHint("Opens the store")
         .accessibilityAddTraits(.isButton)
     }
 
     private var detail: String {
-        if wholeWorld { return "\(levels.count) puzzles · \(world.subtitle)" }
+        if wholeWorld { return String(localized: "\(levels.count) puzzles · \(world.displaySubtitle)") }
         guard let first = levels.first?.index, let last = levels.last?.index else { return "" }
-        return "Levels \(first)–\(last)"
+        return String(localized: "Levels \(first)–\(last)")
     }
 }

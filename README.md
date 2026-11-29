@@ -34,6 +34,14 @@ cd ShadowCore && swift run -c release LevelGen Sources/ShadowCore/Resources/leve
 Open `ShadowArchitect.xcodeproj` in Xcode and run on an iPhone or iPad simulator or a real device.
 If no simulator is listed, install one in **Xcode → Settings → Components → iOS**.
 
+## Translations
+
+The app is translated into Spanish, German, French, Japanese and Portuguese (Brazil) with String Catalogs
+(`ShadowArchitect/Localizable.xcstrings`, `ShadowWidget/Localizable.xcstrings`). Translations live in
+`Config/translations.py`. After adding or changing text: build in Xcode (it adds new keys to the catalogs),
+add the translations to `Config/translations.py`, then run `python3 Config/apply_translations.py`; it checks
+that every translation keeps the same `%lld` / `%@` placeholders. Have a native speaker review before release.
+
 ## Before you submit to the App Store
 
 0. **Apple Developer Program:** publishing needs the paid membership. A free "Personal Team" can install

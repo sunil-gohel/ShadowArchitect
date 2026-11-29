@@ -40,7 +40,7 @@ struct HomeView: View {
                         Button {
                             model.open(next)
                         } label: {
-                            Label(model.totalStars == 0 ? "Play" : "Continue · Level \(next.number)", systemImage: "play.fill")
+                            Label(model.totalStars == 0 ? String(localized: "Play") : String(localized: "Continue · Level \(next.number)"), systemImage: "play.fill")
                         }
                         .buttonStyle(PrimaryButtonStyle())
                     }
@@ -198,7 +198,7 @@ private struct WorldProgress: View {
         let fraction = levels.isEmpty ? 0 : Double(done) / Double(levels.count)
 
         VStack(alignment: .leading, spacing: 5) {
-            Text(world.name)
+            Text(world.displayName)
                 .font(.system(.caption, design: .rounded, weight: .semibold))
                 .foregroundStyle(Theme.ink.opacity(locked ? 0.45 : 0.8))
                 .lineLimit(1)
@@ -229,8 +229,8 @@ private struct WorldProgress: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(locked
-            ? "World \(world.number), \(world.name), part of the full game"
-            : "World \(world.number), \(world.name), \(done) of \(levels.count) levels solved")
+            ? String(localized: "World \(world.number), \(world.displayName), part of the full game")
+            : String(localized: "World \(world.number), \(world.displayName), \(done) of \(levels.count) levels solved"))
     }
 }
 
@@ -310,14 +310,14 @@ private struct DailyCard: View {
     }
 
     private func accessibilityText(solved: Bool, countdown: String, streak: Int) -> String {
-        var parts = ["Daily puzzle"]
-        if streak > 0 { parts.append("\(streak) day streak") }
+        var parts = [String(localized: "Daily puzzle")]
+        if streak > 0 { parts.append(String(localized: "\(streak) day streak")) }
         if model.streakNeedsToday {
-            parts.append("streak saved yesterday, play today to keep it")
+            parts.append(String(localized: "streak saved yesterday, play today to keep it"))
         } else if solved {
-            parts.append("solved today, next puzzle in \(countdown)")
+            parts.append(String(localized: "solved today, next puzzle in \(countdown)"))
         } else {
-            parts.append("today's puzzle is ready")
+            parts.append(String(localized: "today's puzzle is ready"))
         }
         return parts.joined(separator: ", ")
     }

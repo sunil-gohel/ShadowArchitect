@@ -91,15 +91,16 @@ struct GameView: View {
         }
         .onChange(of: game.closenessRevision) {
             // VoiceOver users don't see the glow or may have haptics off.
-            AccessibilityNotification.Announcement(game.closeness == 2 ? "Almost there" : "Getting warmer").post()
+            AccessibilityNotification.Announcement(game.closeness == 2 ? String(localized: "Almost there") : String(localized: "Getting warmer")).post()
         }
         .onChange(of: tutorialStep) { _, step in
             if let step {
                 AccessibilityNotification.Announcement("\(step.title). \(step.message)").post()
             }
         }
-        .navigationTitle(level.isDaily ? "Daily Puzzle" : "\(level.world)-\(level.index) · \(level.name)")
+        .navigationTitle(level.isDaily ? String(localized: "Daily Puzzle") : "\(level.world)-\(level.index) · \(level.name)")
         .navigationBarTitleDisplayMode(.inline)
+        .focusedSceneValue(\.gameActions, gameActions)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button(action: requestHint) { Image(systemName: "lightbulb") }
@@ -160,7 +161,7 @@ struct GameView: View {
             if let hint {
                 HintCard(content: hint, nextHint: showNextMoveHint, watchSolution: watchSolution, close: closeHint)
                     .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
-            } else if hintVisible, let hint = level.hint {
+            } else if hintVisible, let hint = level.displayHint {
                 HintBanner(text: hint) { withAnimation { hintVisible = false } }
                     .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
             }
@@ -248,6 +249,30 @@ struct GameView: View {
         withAnimation(.easeInOut(duration: 0.2)) { tutorialStep = nil }
         tutorialDone = true
         app.pushToCloud()
+    }
+
+    /// Actions for the Puzzle menu and keyboard shortcuts.
+    private var gameActions: GameActions {
+        GameActions(
+            canPlay: !game.solved && !game.isDemo && !showWin,
+            canUndo: game.state.canUndo && !game.solved && !game.isDemo,
+            hasDepth: game.showsDepthControls,
+            hasSun: level.lights.contains(where: \.isAdjustable),
+            pieceCount: game.pieceCount,
+            move: { [game] dx, dy, dz in game.translate(dx, dy, dz) },
+            rotate: { [game] axis, positive in game.rotate(axis, positive: positive) },
+            cycleSun: { [game, level] in
+                if let k = level.lights.firstIndex(where: \.isAdjustable) { game.cycleLight(k) }
+            },
+            selectPiece: { [game] i in game.select(i) },
+            nextPiece: { [game] in game.selectNext() },
+            undo: { [game] in game.undo() },
+            restart: {
+                if game.isDemo { game.stopDemo() }
+                else if game.state.moveCount > 0 && !game.solved { confirmRestart = true } else { replay() }
+            },
+            hint: { if hint == nil { requestHint() } }
+        )
     }
 
     private func replay() {
@@ -348,7 +373,7 @@ extension StatusBar {
                 Text("Can't turn here").foregroundStyle(Color(uiColor: Theme.target))
             }
         } else if !game.solved && game.closeness > 0 {
-            Text("Par \(game.level.par) · \(game.closeness == 2 ? "Almost there!" : "Getting warmer")")
+            Text(game.closeness == 2 ? "Par \(game.level.par) · Almost there!" : "Par \(game.level.par) · Getting warmer")
                 .foregroundStyle(Theme.accentText)
         } else {
             Text("Par \(game.level.par)").foregroundStyle(Theme.secondaryText)
@@ -454,7 +479,7 @@ private struct DemoBar: View {
                 Button {
                     withAnimation { game.stopDemo() }
                 } label: {
-                    Text(game.demoFinished ? "Try It Yourself" : "Stop")
+                    Text(game.demoFinished ? String(localized: "Try It Yourself") : String(localized: "Stop"))
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
@@ -562,10 +587,10 @@ private struct ControlPanel: View {
 
 private struct PadButton: View {
     let symbol: String
-    let label: String
-    var text: String?
+    let label: LocalizedStringKey
+    var text: LocalizedStringKey?
     var axis: ShadowCore.Axis?
-    var hint: String?
+    var hint: LocalizedStringKey?
     let action: () -> Void
     @ScaledMetric(relativeTo: .body) private var scaled: CGFloat = PadMetrics.base
     private var size: CGFloat { PadMetrics.clamp(scaled) }
@@ -681,7 +706,7 @@ private struct RotatePad: View {
         VStack(spacing: 4) {
             Grid(horizontalSpacing: 4, verticalSpacing: 4) {
                 GridRow {
-                    ForEach(["Tip", "Spin", "Roll"], id: \.self) { name in
+                    ForEach(Array([LocalizedStringKey("Tip"), LocalizedStringKey("Spin"), LocalizedStringKey("Roll")].enumerated()), id: \.offset) { _, name in
                         Text(name)
                             .font(.system(.caption2, design: .rounded, weight: .semibold))
                             .foregroundStyle(Theme.secondaryText)
@@ -709,9 +734,9 @@ private struct RotatePad: View {
         }
     }
 
-    private static let tipHint = "Turns the piece around its left-right axis"
-    private static let spinHint = "Turns the piece around its vertical axis"
-    private static let rollHint = "Turns the piece around the axis facing the wall"
+    private static var tipHint: LocalizedStringKey { "Turns the piece around its left-right axis" }
+    private static var spinHint: LocalizedStringKey { "Turns the piece around its vertical axis" }
+    private static var rollHint: LocalizedStringKey { "Turns the piece around the axis facing the wall" }
 }
 
 /// Tap to rotate right away. Press and hold to preview the result as a ghost piece and shadow:
@@ -720,8 +745,8 @@ private struct RotateButton: View {
     let game: GameModel
     let axis: ShadowCore.Axis
     let positive: Bool
-    let label: String
-    let hint: String
+    let label: LocalizedStringKey
+    let hint: LocalizedStringKey
     let onPreviewed: () -> Void
 
     @State private var pressed = false

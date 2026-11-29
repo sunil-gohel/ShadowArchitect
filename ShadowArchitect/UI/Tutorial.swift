@@ -39,19 +39,19 @@ enum TutorialStep: Int, CaseIterable {
 
     var title: String {
         switch self {
-        case .target: "Your goal"
-        case .move: "Slide the piece"
-        case .rotate: "Turn the piece"
-        case .match: "Match the shadow"
+        case .target: String(localized: "Your goal")
+        case .move: String(localized: "Slide the piece")
+        case .rotate: String(localized: "Turn the piece")
+        case .match: String(localized: "Match the shadow")
         }
     }
 
     var message: String {
         switch self {
-        case .target: "The outline is the shadow you need to make. The dark fill is the shadow your piece casts now."
-        case .move: "Use these arrows to move the piece, or drag the piece itself. Try it now."
-        case .rotate: "These turn the piece. Hold one to preview the result before you let go. You can also twist two fingers on the screen to roll it. Try one now."
-        case .match: "This ring shows how well your shadow matches. Reach 100% to solve the level, in par moves or fewer for three stars."
+        case .target: String(localized: "The outline is the shadow you need to make. The dark fill is the shadow your piece casts now.")
+        case .move: String(localized: "Use these arrows to move the piece, or drag the piece itself. Try it now.")
+        case .rotate: String(localized: "These turn the piece. Hold one to preview the result before you let go. You can also twist two fingers on the screen to roll it. Try one now.")
+        case .match: String(localized: "This ring shows how well your shadow matches. Reach 100% to solve the level, in par moves or fewer for three stars.")
         }
     }
 
@@ -116,7 +116,7 @@ struct TutorialOverlay: View {
                 Button("Skip Tutorial", action: skip)
                     .foregroundStyle(Theme.secondaryText)
                 Spacer()
-                Button(step.next == nil ? "Got It" : "Next", action: next)
+                Button(step.next == nil ? String(localized: "Got It") : String(localized: "Next"), action: next)
                     .fontWeight(.semibold)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)

@@ -87,7 +87,7 @@ struct StoreView: View {
 
 private struct Feature: View {
     let icon: String
-    let text: String
+    let text: LocalizedStringKey
     @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 28
 
     var body: some View {
