@@ -96,17 +96,28 @@ private struct LevelTile: View {
     let world: Int
     var isNext = false
     let action: () -> Void
-    @ScaledMetric(relativeTo: .title2) private var tileHeight: CGFloat = 72
+    @ScaledMetric(relativeTo: .title2) private var tileHeight: CGFloat = 80
+    @ScaledMetric(relativeTo: .title2) private var silhouetteHeight: CGFloat = 30
 
     var body: some View {
         Button(action: action) {
             VStack(spacing: 6) {
                 switch state {
                 case .unlocked:
-                    Text("\(level.index)")
-                        .font(.system(.title2, design: .rounded, weight: .bold))
-                        .foregroundStyle(Theme.ink)
-                    StarsView(count: stars, size: 10)
+                    // A preview of the shadow to build (both walls for Twin Suns).
+                    HStack(spacing: 4) {
+                        ForEach(Array(SilhouetteCache.silhouettes(for: level).enumerated()), id: \.offset) { _, grid in
+                            SilhouetteView(cells: grid)
+                        }
+                    }
+                    .frame(height: silhouetteHeight)
+                    .padding(.top, 4)
+                    HStack(spacing: 4) {
+                        Text("\(level.index)")
+                            .font(.system(.subheadline, design: .rounded, weight: .bold))
+                            .foregroundStyle(Theme.ink)
+                        StarsView(count: stars, size: 8)
+                    }
                 case .needsPrevious:
                     Image(systemName: "lock.fill").foregroundStyle(Theme.ink.opacity(0.35))
                 case .needsPurchase:

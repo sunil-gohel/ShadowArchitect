@@ -11,6 +11,7 @@ struct GameView: View {
     @State private var findingSolution = false
     @State private var solutionMissing = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
     @AppStorage(TutorialStep.doneKey) private var tutorialDone = false
     @State private var tutorialStep: TutorialStep?
     @State private var hint: HintCard.Content?
@@ -46,9 +47,12 @@ struct GameView: View {
                 Color.black.opacity(0.25).ignoresSafeArea()
                 CenteredScrollView {
                     WinView(level: level, moves: game.state.moveCount, stars: game.state.stars,
-                            replay: replay, watchSolution: watchSolution)
+                            shadows: winShadows, replay: replay, watchSolution: watchSolution)
                 }
                 .transition(reduceMotion ? .opacity : .scale(scale: 0.9).combined(with: .opacity))
+                if !reduceMotion {
+                    ConfettiView().ignoresSafeArea()
+                }
             }
         }
         .overlayPreferenceValue(TutorialAnchorKey.self) { anchors in
@@ -129,6 +133,15 @@ struct GameView: View {
                 try? await Task.sleep(for: .milliseconds(650))
                 withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.4)) { showWin = true }
             }
+        }
+    }
+
+    /// The player's final shadow inside the target outline, one image per wall, for the win screen.
+    private var winShadows: [CGImage] {
+        game.targets.indices.compactMap { k in
+            MaskRenderer.image(current: game.masks[k], target: game.targets[k], matched: true,
+                               mirrored: level.lights[k].wall == .left, pixelsPerSample: 6,
+                               background: Theme.wall, crop: true, dark: colorScheme == .dark)
         }
     }
 

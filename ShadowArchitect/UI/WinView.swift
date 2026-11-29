@@ -5,10 +5,14 @@ struct WinView: View {
     let level: Level
     let moves: Int
     let stars: Int
+    /// The player's shadow in the target outline, one per wall.
+    var shadows: [CGImage] = []
     let replay: () -> Void
     let watchSolution: () -> Void
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .title) private var shadowScaled: CGFloat = 96
+    private var shadowSize: CGFloat { min(shadowScaled, 140) }
     @State private var shownStars = 0
 
     var body: some View {
@@ -17,6 +21,26 @@ struct WinView: View {
             Text("Solved!")
                 .font(.system(.largeTitle, design: .rounded, weight: .bold))
                 .foregroundStyle(Theme.ink)
+            if !shadows.isEmpty {
+                VStack(spacing: 6) {
+                    HStack(spacing: 10) {
+                        ForEach(Array(shadows.enumerated()), id: \.offset) { _, image in
+                            Image(decorative: image, scale: 1)
+                                .interpolation(.none)
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: shadowSize, height: shadowSize)
+                                .clipShape(.rect(cornerRadius: 14))
+                                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.ink.opacity(0.1)))
+                        }
+                    }
+                    Text("You made this")
+                        .font(.system(.footnote, design: .rounded, weight: .semibold))
+                        .foregroundStyle(Theme.secondaryText)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Your shadow matches the target")
+            }
             StarsView(count: shownStars, size: 34)
                 .scaleEffect(shownStars == stars ? 1 : 0.94)
                 .accessibilityLabel("\(stars) of 3 stars")
